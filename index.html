@@ -1,27 +1,22 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SCR Slot Generator</title>
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCR Slot Builder</title>
   <style>
-    /* ==========================================================================
-       1. STILE MINIMALE E VARIABILI COLORE
-       Interfaccia compatta progettata per stare su una singola schermata.
-       ========================================================================== */
     :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --border: #cbd5e1;
-      --text: #0f172a;
-      --muted: #475569;
-      --blue: #0284c7;
-      --amber: #d97706;
-      --red: #dc2626;
-      --green: #16a34a;
-      --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bg: #f4f5f7;
+      --panel: #ffffff;
+      --line: #d1d5db;
+      --ink: #1f2937;
+      --sub: #6b7280;
+      --navy: #1b2a4a;
+      --blue: #1d4ed8;
+      --amber: #b45309;
+      --red: #b91c1c;
+      --mono: Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     }
 
     * { box-sizing: border-box; }
@@ -30,129 +25,113 @@
       margin: 0;
       padding: 16px;
       font-family: var(--sans);
-      background: var(--bg);
-      color: var(--text);
       font-size: 14px;
+      background: var(--bg);
+      color: var(--ink);
     }
 
-    .app {
-      max-width: 1120px;
+    .wrap {
+      max-width: 1100px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-    }
-
-    /* Barra superiore: titolo + selettore azione + selettore Turnaround/Esteso */
-    .topbar {
-      background: #0f172a;
-      color: #fff;
-      padding: 14px 18px;
-      border-radius: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
       gap: 12px;
     }
 
-    .topbar h1 {
-      margin: 0;
-      font-size: 1.15rem;
-    }
-
-    .controls-group {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    /* Pulsanti segmentati (pillole) */
-    .segmented {
-      display: inline-flex;
-      background: #1e293b;
-      padding: 3px;
-      border-radius: 7px;
-      border: 1px solid #334155;
-    }
-
-    .segmented button {
-      border: none;
-      background: transparent;
-      color: #cbd5e1;
-      padding: 6px 12px;
-      border-radius: 5px;
-      font-weight: 600;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-
-    .segmented button.active {
-      background: var(--blue);
+    /* Barra superiore */
+    .top {
+      background: var(--navy);
       color: #fff;
-    }
-
-    .segmented button.active-scr {
-      background: var(--amber);
-      color: #fff;
-    }
-
-    .segmented button.active-cancel {
-      background: var(--red);
-      color: #fff;
-    }
-
-    /* Schede bianche */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px 16px;
-    }
-
-    .card-header {
+      padding: 12px 16px;
+      border-radius: 6px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid #e2e8f0;
-      font-weight: 700;
-      font-size: 0.95rem;
+      flex-wrap: wrap;
+      gap: 10px;
     }
 
-    /* Barra intestazione compatta (Aeroporto, Email, Stagione, Ora UTC) */
-    .header-fields {
+    .top h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .switch-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 3px;
+      border-radius: 5px;
+    }
+
+    .tabs button {
+      border: 0;
+      background: transparent;
+      color: #d1d5db;
+      padding: 5px 11px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tabs button.on-blue { background: var(--blue); color: #fff; }
+    .tabs button.on-amber { background: var(--amber); color: #fff; }
+    .tabs button.on-red { background: var(--red); color: #fff; }
+
+    /* Box standard */
+    .box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 14px;
+    }
+
+    .box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e5e7eb;
+      font-weight: 600;
+    }
+
+    /* Header dati generali */
+    .meta-grid {
       display: grid;
-      grid-template-columns: 110px 1fr 110px 140px;
+      grid-template-columns: 105px 1fr 105px 135px;
       gap: 10px;
       align-items: end;
     }
 
-    /* Griglia affiancata per Vecchio Volo e Nuovo Volo */
-    .flights-grid {
+    /* Colonne voli */
+    .cols {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
+      gap: 12px;
     }
 
-    .flights-grid.single {
-      grid-template-columns: 1fr;
-    }
+    .cols.one { grid-template-columns: 1fr; }
 
-    .card-old { border-top: 4px solid #64748b; }
-    .card-new { border-top: 4px solid var(--amber); }
+    .b-old { border-top: 3px solid #6b7280; }
+    .b-new { border-top: 3px solid var(--amber); }
 
-    /* Righe interne compatte del form volo */
-    .row-5 {
+    .r-flight {
       display: grid;
-      grid-template-columns: 1fr 1fr 68px 68px 64px;
+      grid-template-columns: 1fr 1fr 66px 66px 60px;
       gap: 8px;
       margin-bottom: 10px;
     }
 
-    .row-dates {
+    .r-dates {
       display: grid;
       grid-template-columns: 1fr 1fr auto;
       gap: 8px;
@@ -160,9 +139,9 @@
       margin-bottom: 10px;
     }
 
-    .row-times {
+    .r-times {
       display: grid;
-      grid-template-columns: 74px 84px 84px 74px auto;
+      grid-template-columns: 72px 82px 82px 72px auto;
       gap: 8px;
       align-items: end;
     }
@@ -170,8 +149,8 @@
     label {
       display: block;
       font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--muted);
+      font-weight: 600;
+      color: var(--sub);
       text-transform: uppercase;
       margin-bottom: 3px;
     }
@@ -182,20 +161,20 @@
     select {
       width: 100%;
       padding: 6px 8px;
-      border: 1px solid var(--border);
-      border-radius: 5px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
       font-size: 0.88rem;
       font-family: var(--sans);
       background: #fff;
+      color: var(--ink);
     }
 
     input:disabled {
-      background: #f1f5f9;
-      color: #94a3b8;
-      cursor: not-allowed;
+      background: #f3f4f6;
+      color: #9ca3af;
     }
 
-    input.mono, select.mono {
+    .mono {
       font-family: var(--mono);
       text-transform: uppercase;
     }
@@ -205,742 +184,657 @@
       border-color: var(--blue);
     }
 
-    /* Evidenzia in giallo i campi modificati nel Nuovo Volo rispetto al Vecchio */
-    .changed {
-      background-color: #fef9c3 !important;
-      border-color: #eab308 !important;
-      font-weight: 700;
+    /* Evidenziazione campi variati nella riga R */
+    .diff {
+      background: #fef9c3 !important;
+      border-color: #ca8a04 !important;
+      font-weight: 600;
     }
 
-    /* Selettore giorni 1..7 + tasto rapido Corto */
-    .days-header {
+    /* Giorni della settimana */
+    .freq-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 3px;
     }
 
-    .days-row {
+    .freq-bar {
       display: flex;
-      gap: 5px;
+      gap: 4px;
       margin-bottom: 10px;
     }
 
-    .day-btn {
+    .freq-day {
       flex: 1;
       text-align: center;
       padding: 5px 0;
-      border: 1px solid var(--border);
-      border-radius: 5px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
       font-size: 0.78rem;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
       user-select: none;
-      background: #f8fafc;
+      background: #f9fafb;
     }
 
-    .day-btn.active {
-      background: var(--blue);
+    .freq-day.sel {
+      background: var(--navy);
       color: #fff;
-      border-color: var(--blue);
+      border-color: var(--navy);
     }
 
-    /* Pulsanti azione */
+    /* Bottoni */
     .btn {
-      padding: 7px 14px;
-      border: none;
-      border-radius: 5px;
+      padding: 6px 12px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      font-size: 0.83rem;
       font-weight: 600;
-      font-size: 0.84rem;
       cursor: pointer;
     }
 
-    .btn-primary { background: var(--blue); color: #fff; }
-    .btn-primary:hover { background: #0369a1; }
-    .btn-light { background: #e2e8f0; color: var(--text); }
-    .btn-light:hover { background: #cbd5e1; }
-    .btn-xs { padding: 4px 8px; font-size: 0.74rem; }
+    .btn-main { background: var(--blue); color: #fff; }
+    .btn-main:hover { background: #1e40af; }
+    .btn-sec { background: #f3f4f6; border-color: var(--line); color: var(--ink); }
+    .btn-sec:hover { background: #e5e7eb; }
+    .btn-sm { padding: 3px 8px; font-size: 0.74rem; }
 
-    /* Box messaggio SCR finale */
-    .scr-box {
-      background: #0f172a;
-      color: #f8fafc;
+    /* Output finale */
+    pre.out {
+      background: #111827;
+      color: #f9fafb;
       font-family: var(--mono);
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       line-height: 1.5;
-      padding: 14px;
-      border-radius: 6px;
+      padding: 12px 14px;
+      border-radius: 5px;
       white-space: pre-wrap;
       margin: 8px 0;
     }
 
-    .status-bar {
+    .msg-bar {
       font-size: 0.8rem;
-      padding: 7px 10px;
-      border-radius: 5px;
-      margin-bottom: 6px;
+      padding: 6px 10px;
+      border-radius: 4px;
     }
 
-    .status-ok { background: #dcfce7; color: #14532d; }
-    .status-warn { background: #fef3c7; color: #78350f; }
+    .ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
 
-    .hidden { display: none !important; }
+    .hide { display: none !important; }
 
-    @media (max-width: 850px) {
-      .flights-grid, .header-fields, .row-5, .row-dates, .row-times {
+    @media (max-width: 840px) {
+      .cols, .meta-grid, .r-flight, .r-dates, .r-times {
         grid-template-columns: 1fr;
       }
     }
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="wrap">
 
-    <!-- 1. BARRA SUPERIORE: OPERAZIONE (SCR / NEW / CANCEL) E FORMATO (TURNAROUND / ESTESO) -->
-    <div class="topbar">
-      <h1>SCR Generator</h1>
-
-      <div class="controls-group">
-        <!-- Scelta tipo messaggio -->
-        <div class="segmented" id="mode-selector">
-          <button type="button" data-mode="SCR" class="active-scr" onclick="setMode('SCR')">SCR (Modifica)</button>
-          <button type="button" data-mode="NEW" onclick="setMode('NEW')">NEW (Nuovo)</button>
-          <button type="button" data-mode="CANCEL" onclick="setMode('CANCEL')">CANCEL (Cancella)</button>
+    <div class="top">
+      <h1>SCR Slot Builder</h1>
+      <div class="switch-bar">
+        <div class="tabs" id="tab-mode">
+          <button type="button" data-m="SCR" class="on-amber" onclick="cambiaModo('SCR')">SCR (Modifica)</button>
+          <button type="button" data-m="NEW" onclick="cambiaModo('NEW')">NEW (Nuovo)</button>
+          <button type="button" data-m="CANCEL" onclick="cambiaModo('CANCEL')">CANCEL (Cancella)</button>
         </div>
-
-        <!-- Scelta formato riga: Turnaround (1 riga) vs Esteso (righe separate ARR e DEP) -->
-        <div class="segmented" id="format-selector">
-          <button type="button" data-fmt="TURNAROUND" class="active" onclick="setFormat('TURNAROUND')">Turnaround (Riga unica)</button>
-          <button type="button" data-fmt="ESTESO" onclick="setFormat('ESTESO')">Formato Esteso (ARR / DEP)</button>
+        <div class="tabs" id="tab-fmt">
+          <button type="button" data-f="TURN" class="on-blue" onclick="cambiaFormato('TURN')">Turnaround</button>
+          <button type="button" data-f="EXT" onclick="cambiaFormato('EXT')">Esteso (ARR / DEP)</button>
         </div>
       </div>
     </div>
 
-    <!-- 2. DATI INTESTAZIONE (AEROPORTO, EMAIL, STAGIONE) -->
-    <div class="card">
-      <div class="header-fields">
+    <div class="box">
+      <div class="meta-grid">
         <div>
-          <label for="airport">Aeroporto</label>
-          <input type="text" id="airport" class="mono" maxlength="3" value="FCO" />
+          <label for="apt">Aeroporto</label>
+          <input type="text" id="apt" class="mono" maxlength="3" value="FCO">
         </div>
         <div>
-          <label for="senderEmail">Email Mittente</label>
-          <input type="email" id="senderEmail" value="ops@airline.com" />
+          <label for="mail">Email mittente</label>
+          <input type="email" id="mail" placeholder="ops@compagnia.it">
         </div>
         <div>
           <label for="season">Stagione</label>
-          <input type="text" id="season" class="mono" maxlength="3" />
+          <input type="text" id="season" class="mono" maxlength="3">
         </div>
         <div>
           <label>Ora UTC</label>
-          <input type="text" id="utcClock" class="mono" readonly style="background:#f8fafc; text-align:center;" />
+          <input type="text" id="clock" class="mono" readonly style="background:#f9fafb; text-align:center;">
         </div>
       </div>
     </div>
 
-    <!-- 3. AREA OPERATIVA: VECCHIO VOLO (C) E NUOVO VOLO (R) -->
-    <div class="flights-grid" id="flights-grid">
-      <!-- COLONNA SINISTRA: VECCHIO VOLO (o unico volo se NEW / CANCEL) -->
-      <div class="card card-old">
-        <div class="card-header">
-          <span id="old-title">1. Vecchio Volo (Riga C)</span>
-          <button type="button" class="btn btn-light btn-xs" onclick="pasteCoordinatorLine()">Incolla riga K</button>
+    <div class="cols" id="cols">
+      <div class="box b-old">
+        <div class="box-head">
+          <span id="lbl-old">1. Vecchio Volo (C)</span>
+          <button type="button" class="btn btn-sec btn-sm" onclick="importaRiga()">Incolla riga K</button>
         </div>
-        <div id="form-old"></div>
+        <div id="pane-old"></div>
       </div>
 
-      <!-- COLONNA DESTRA: NUOVO VOLO (visibile solo in modalità SCR) -->
-      <div class="card card-new" id="card-new">
-        <div class="card-header">
-          <span>2. Nuovo Volo (Riga R)</span>
-          <button type="button" class="btn btn-light btn-xs" onclick="copyOldToNew()">Allinea a Vecchio</button>
+      <div class="box b-new" id="box-new">
+        <div class="box-head">
+          <span>2. Nuovo Volo (R)</span>
+          <button type="button" class="btn btn-sec btn-sm" onclick="riallinea()">Copia da vecchio</button>
         </div>
-        <div id="form-new"></div>
+        <div id="pane-new"></div>
       </div>
     </div>
 
-    <!-- 4. OUTPUT SCR PRONTO DA COPIARE -->
-    <div class="card">
-      <div class="card-header">
-        <span>Messaggio SCR Generato</span>
-        <span id="format-hint" style="font-weight:400; font-size:0.8rem; color:var(--muted);">
-          Modalità Turnaround: Arrivo e Partenza collegati sulla stessa riga
+    <div class="box">
+      <div class="box-head">
+        <span>Messaggio SCR</span>
+        <span id="hint-fmt" style="font-weight:400; font-size:0.8rem; color:var(--sub);">
+          Turnaround: arrivo e partenza collegati su una riga
         </span>
       </div>
 
-      <!-- Stato sintassi e avvisi -->
-      <div id="status-bar" class="status-bar status-ok"></div>
+      <div id="msg-bar" class="msg-bar ok"></div>
+      <pre id="out" class="out"></pre>
 
-      <!-- Testo SCR finale -->
-      <pre id="scr-output" class="scr-box"></pre>
-
-      <!-- Note SI opzionali e pulsanti copia/invia -->
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <input type="text" id="siNote" class="mono" style="flex:1; min-width:240px;"
-          placeholder="Nota SI opzionale (es. IF NOT AVBL PLS OFFER NEAREST TIME)" />
-        <button type="button" class="btn btn-light btn-xs" onclick="setQuickSI('IF NOT AVBL PLS OFFER NEAREST TIME')">+ Offri orario vicino</button>
-        <button type="button" class="btn btn-primary" id="btn-copy" onclick="copySCR()">Copia SCR</button>
-        <button type="button" class="btn btn-light" onclick="sendMail()">Apri Email</button>
+        <input type="text" id="si" class="mono" style="flex:1; min-width:220px;"
+          placeholder="Nota SI opzionale (es. IF NOT AVBL PLS OFFER NEAREST TIME)">
+        <button type="button" class="btn btn-sec btn-sm" onclick="mettiSI('IF NOT AVBL PLS OFFER NEAREST TIME')">+ Orario vicino</button>
+        <button type="button" class="btn btn-main" id="btn-copy" onclick="copia()">Copia SCR</button>
+        <button type="button" class="btn btn-sec" onclick="apriMail()">Apri Mail</button>
       </div>
     </div>
 
   </div>
 
   <script>
-    /* ==========================================================================
-       1. STATO DELL'APPLICAZIONE E VALORI INIZIALI
-       ========================================================================== */
-    const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-    const DAYS_SHORT = ["1 Lun", "2 Mar", "3 Mer", "4 Gio", "5 Ven", "6 Sab", "7 Dom"];
+    const MESI = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const GIORNI = ["1 Lun", "2 Mar", "3 Mer", "4 Gio", "5 Ven", "6 Sab", "7 Dom"];
 
-    // Crea i dati base di un volo
-    function defaultFlight() {
-      const today = new Date().toISOString().slice(0, 10);
+    function voloBase() {
+      const oggi = new Date().toISOString().slice(0, 10);
       return {
-        arrFlight: "AZ123",
-        depFlight: "AZ124",
+        arrFlt: "XY123",
+        depFlt: "XY124",
         seats: "180",
-        aircraft: "320",
-        service: "J",      // J = Linea Pax, C = Charter, F = Cargo, P = Ferry
-        startDate: today,
-        endDate: today,
-        days: [true, true, true, true, true, false, false], // Se tutti false -> Formato Corto senza data fine/freq
-        origin: "MXP",
+        ac: "320",
+        svc: "J",
+        dal: oggi,
+        al: oggi,
+        days: [true, true, true, true, true, false, false],
+        orig: "MXP",
         arrTime: "0800",
         depTime: "0850",
         dest: "MXP",
-        overnight: false   // Se true aggiunge '1' dopo l'ora di partenza (es. 06301MXP)
+        ovn: false
       };
     }
 
-    const state = {
-      mode: "SCR",           // "SCR" (Modifica C+R) | "NEW" (N) | "CANCEL" (D)
-      format: "TURNAROUND",  // "TURNAROUND" (riga unica) | "ESTESO" (righe separate ARR e DEP)
-      oldFlight: defaultFlight(),
-      newFlight: defaultFlight(),
-      touchedNew: new Set()  // Campi modificati manualmente nel Nuovo Volo
+    const app = {
+      mode: "SCR",   // SCR | NEW | CANCEL
+      fmt: "TURN",   // TURN | EXT
+      old: voloBase(),
+      nuovo: voloBase(),
+      modificati: new Set() // traccia i campi toccati a destra per non sovrascriverli
     };
 
-    /* ==========================================================================
-       2. RENDERING DEI DUE MODULI (VECCHIO VOLO E NUOVO VOLO)
-       ========================================================================== */
-    function renderFlightForm(which) {
-      const f = state[which];
-      const isShort = !f.days.some(Boolean); // True se nessun giorno è selezionato
-      const target = document.getElementById(which === "oldFlight" ? "form-old" : "form-new");
+    function disegnaForm(lato) {
+      const d = app[lato];
+      const corto = !d.days.some(Boolean);
+      const el = document.getElementById(lato === "old" ? "pane-old" : "pane-new");
 
-      target.innerHTML = `
-        <!-- Riga 1: Numeri volo, Posti, Aeromobile, Tipo Servizio -->
-        <div class="row-5">
+      el.innerHTML = `
+        <div class="r-flight">
           <div>
-            <label>Volo Arrivo</label>
-            <input type="text" id="${which}-arrFlight" class="mono" value="${f.arrFlight}" placeholder="AZ123"
-              oninput="updateField('${which}', 'arrFlight', this.value)" />
+            <label>Volo Arr</label>
+            <input type="text" id="${lato}-arrFlt" class="mono" value="${d.arrFlt}"
+              oninput="setCampo('${lato}', 'arrFlt', this.value)">
           </div>
           <div>
-            <label>Volo Partenza</label>
-            <input type="text" id="${which}-depFlight" class="mono" value="${f.depFlight}" placeholder="AZ124"
-              oninput="updateField('${which}', 'depFlight', this.value)" />
+            <label>Volo Part</label>
+            <input type="text" id="${lato}-depFlt" class="mono" value="${d.depFlt}"
+              oninput="setCampo('${lato}', 'depFlt', this.value)">
           </div>
           <div>
             <label>Posti</label>
-            <input type="text" id="${which}-seats" class="mono" maxlength="3" value="${f.seats}" placeholder="180"
-              oninput="updateField('${which}', 'seats', this.value)" />
+            <input type="text" id="${lato}-seats" class="mono" maxlength="3" value="${d.seats}"
+              oninput="setCampo('${lato}', 'seats', this.value)">
           </div>
           <div>
             <label>A/M</label>
-            <input type="text" id="${which}-aircraft" class="mono" maxlength="3" value="${f.aircraft}" placeholder="320"
-              oninput="updateField('${which}', 'aircraft', this.value)" />
+            <input type="text" id="${lato}-ac" class="mono" maxlength="3" value="${d.ac}"
+              oninput="setCampo('${lato}', 'ac', this.value)">
           </div>
           <div>
             <label>Tipo</label>
-            <select id="${which}-service" class="mono" onchange="updateField('${which}', 'service', this.value)">
-              <option value="J" ${f.service === "J" ? "selected" : ""}>J</option>
-              <option value="C" ${f.service === "C" ? "selected" : ""}>C</option>
-              <option value="F" ${f.service === "F" ? "selected" : ""}>F</option>
-              <option value="P" ${f.service === "P" ? "selected" : ""}>P</option>
-              <option value="D" ${f.service === "D" ? "selected" : ""}>D</option>
+            <select id="${lato}-svc" class="mono" onchange="setCampo('${lato}', 'svc', this.value)">
+              <option value="J" ${d.svc === "J" ? "selected" : ""}>J</option>
+              <option value="C" ${d.svc === "C" ? "selected" : ""}>C</option>
+              <option value="F" ${d.svc === "F" ? "selected" : ""}>F</option>
+              <option value="P" ${d.svc === "P" ? "selected" : ""}>P</option>
+              <option value="D" ${d.svc === "D" ? "selected" : ""}>D</option>
             </select>
           </div>
         </div>
 
-        <!-- Riga 2: Date Dal / Al + pulsante rapido 1 giorno -->
-        <div class="row-dates">
+        <div class="r-dates">
           <div>
-            <label>${isShort ? "Data Singola (UTC)" : "Dal (UTC)"}</label>
-            <input type="date" id="${which}-startDate" value="${f.startDate}"
-              onchange="updateField('${which}', 'startDate', this.value)" />
+            <label>${corto ? "Data Singola (UTC)" : "Dal (UTC)"}</label>
+            <input type="date" id="${lato}-dal" value="${d.dal}"
+              onchange="setCampo('${lato}', 'dal', this.value)">
           </div>
           <div>
-            <label>${isShort ? "Al (Omesso in corto)" : "Al (UTC)"}</label>
-            <input type="date" id="${which}-endDate" value="${f.endDate}" ${isShort ? "disabled" : ""}
-              onchange="updateField('${which}', 'endDate', this.value)" />
+            <label>${corto ? "Al (omesso)" : "Al (UTC)"}</label>
+            <input type="date" id="${lato}-al" value="${d.al}" ${corto ? "disabled" : ""}
+              onchange="setCampo('${lato}', 'al', this.value)">
           </div>
-          <button type="button" class="btn btn-light btn-xs" style="height:33px;"
-            onclick="setOneDay('${which}')">1 Giorno</button>
+          <button type="button" class="btn btn-sec btn-sm" style="height:33px;"
+            onclick="giornoSingolo('${lato}')">1 Giorno</button>
         </div>
 
-        <!-- Riga 3: Giorni della settimana (1=Lun ... 7=Dom) -->
-        <div class="days-header">
-          <label style="margin:0;">Giorni Operativi ${isShort ? "(Nessuno = Formato Corto)" : ""}</label>
-          <button type="button" class="btn btn-light btn-xs" style="padding:2px 6px; font-size:0.7rem;"
-            onclick="clearDays('${which}')">Corto (No Freq)</button>
+        <div class="freq-top">
+          <label style="margin:0;">Frequenza ${corto ? "(vuota = formato corto)" : ""}</label>
+          <button type="button" class="btn btn-sec btn-sm" style="padding:2px 6px; font-size:0.7rem;"
+            onclick="azzeraFreq('${lato}')">Corto (No Freq)</button>
         </div>
-        <div class="days-row">
-          ${DAYS_SHORT.map((lbl, idx) => `
-            <div class="day-btn ${f.days[idx] ? "active" : ""}" id="${which}-day-${idx}"
-              onclick="toggleDay('${which}', ${idx})">${lbl}</div>
+        <div class="freq-bar">
+          ${GIORNI.map((g, i) => `
+            <div class="freq-day ${d.days[i] ? "sel" : ""}" onclick="toggleGiorno('${lato}', ${i})">${g}</div>
           `).join("")}
         </div>
 
-        <!-- Riga 4: Provenienza, Ora Arrivo UTC, Ora Partenza UTC, Destinazione, Overnight -->
-        <div class="row-times">
+        <div class="r-times">
           <div>
-            <label>Da (Orig)</label>
-            <input type="text" id="${which}-origin" class="mono" maxlength="3" value="${f.origin}" placeholder="MXP"
-              oninput="updateField('${which}', 'origin', this.value)" />
+            <label>Orig</label>
+            <input type="text" id="${lato}-orig" class="mono" maxlength="3" value="${d.orig}"
+              oninput="setCampo('${lato}', 'orig', this.value)">
           </div>
           <div>
             <label>Arr UTC</label>
-            <input type="text" id="${which}-arrTime" class="mono" maxlength="4" value="${f.arrTime}" placeholder="0800"
-              oninput="updateField('${which}', 'arrTime', this.value)" />
+            <input type="text" id="${lato}-arrTime" class="mono" maxlength="4" value="${d.arrTime}"
+              oninput="setCampo('${lato}', 'arrTime', this.value)">
           </div>
           <div>
             <label>Part UTC</label>
-            <input type="text" id="${which}-depTime" class="mono" maxlength="4" value="${f.depTime}" placeholder="0850"
-              oninput="updateField('${which}', 'depTime', this.value)" />
+            <input type="text" id="${lato}-depTime" class="mono" maxlength="4" value="${d.depTime}"
+              oninput="setCampo('${lato}', 'depTime', this.value)">
           </div>
           <div>
-            <label>A (Dest)</label>
-            <input type="text" id="${which}-dest" class="mono" maxlength="3" value="${f.dest}" placeholder="MXP"
-              oninput="updateField('${which}', 'dest', this.value)" />
+            <label>Dest</label>
+            <input type="text" id="${lato}-dest" class="mono" maxlength="3" value="${d.dest}"
+              oninput="setCampo('${lato}', 'dest', this.value)">
           </div>
           <label style="display:flex; align-items:center; gap:4px; height:33px; margin:0; cursor:pointer; text-transform:none;">
-            <input type="checkbox" id="${which}-overnight" ${f.overnight ? "checked" : ""}
-              onchange="updateField('${which}', 'overnight', this.checked)" />
+            <input type="checkbox" id="${lato}-ovn" ${d.ovn ? "checked" : ""}
+              onchange="setCampo('${lato}', 'ovn', this.checked)">
             <span>+1g</span>
           </label>
         </div>
       `;
     }
 
-    /* ==========================================================================
-       3. INTERAZIONI UTENTE (CAMBIO MODALITÀ, FORMATO, SINCRONIZZAZIONE C -> R)
-       ========================================================================== */
-    function setMode(newMode) {
-      state.mode = newMode;
-
-      document.querySelectorAll("#mode-selector button").forEach((btn) => {
-        btn.className = "";
-        if (btn.dataset.mode === newMode) {
-          btn.className = newMode === "SCR" ? "active-scr" : newMode === "CANCEL" ? "active-cancel" : "active";
+    function cambiaModo(m) {
+      app.mode = m;
+      document.querySelectorAll("#tab-mode button").forEach(b => {
+        b.className = "";
+        if (b.dataset.m === m) {
+          b.className = m === "SCR" ? "on-amber" : m === "CANCEL" ? "on-red" : "on-blue";
         }
       });
 
-      const grid = document.getElementById("flights-grid");
-      const cardNew = document.getElementById("card-new");
-      const oldTitle = document.getElementById("old-title");
+      const cols = document.getElementById("cols");
+      const boxNew = document.getElementById("box-new");
+      const lblOld = document.getElementById("lbl-old");
 
-      if (newMode === "SCR") {
-        grid.classList.remove("single");
-        cardNew.classList.remove("hidden");
-        oldTitle.textContent = "1. Vecchio Volo (Riga C)";
+      if (m === "SCR") {
+        cols.classList.remove("one");
+        boxNew.classList.remove("hide");
+        lblOld.textContent = "1. Vecchio Volo (C)";
       } else {
-        grid.classList.add("single");
-        cardNew.classList.add("hidden");
-        oldTitle.textContent = newMode === "NEW" ? "Dati Nuovo Slot (Riga N)" : "Dati Slot da Cancellare (Riga D)";
+        cols.classList.add("one");
+        boxNew.classList.add("hide");
+        lblOld.textContent = m === "NEW" ? "Dati Nuovo Slot (N)" : "Dati Slot da Cancellare (D)";
       }
 
-      highlightChanges();
-      generateSCR();
+      marcaDifferenze();
+      aggiorna();
     }
 
-    function setFormat(newFmt) {
-      state.format = newFmt;
-
-      document.querySelectorAll("#format-selector button").forEach((btn) => {
-        btn.className = btn.dataset.fmt === newFmt ? "active" : "";
+    function cambiaFormato(f) {
+      app.fmt = f;
+      document.querySelectorAll("#tab-fmt button").forEach(b => {
+        b.className = b.dataset.f === f ? "on-blue" : "";
       });
-
-      document.getElementById("format-hint").textContent =
-        newFmt === "TURNAROUND"
-          ? "Modalità Turnaround: Arrivo e Partenza collegati sulla stessa riga"
-          : "Formato Esteso: Arrivo e Partenza generati su righe separate (se lasci vuoto un volo, genera solo l'altro)";
-
-      generateSCR();
+      document.getElementById("hint-fmt").textContent = f === "TURN"
+        ? "Turnaround: arrivo e partenza collegati su una riga"
+        : "Esteso: righe separate ARR e DEP (lascia vuoto un volo se non serve)";
+      aggiorna();
     }
 
-    // Aggiorna un campo e, se si sta modificando il Vecchio Volo, lo replica sul Nuovo
-    function updateField(which, field, value) {
-      state[which][field] = value;
+    function setCampo(lato, k, val) {
+      app[lato][k] = val;
 
-      if (which === "oldFlight" && !state.touchedNew.has(field)) {
-        state.newFlight[field] = value;
-        const el = document.getElementById(`newFlight-${field}`);
-        if (el) {
-          if (el.type === "checkbox") el.checked = Boolean(value);
-          else el.value = value;
+      // finché l'utente non tocca un campo a destra, lo teniamo sincronizzato con sinistra
+      if (lato === "old" && !app.modificati.has(k)) {
+        app.nuovo[k] = val;
+        const target = document.getElementById(`nuovo-${k}`);
+        if (target) {
+          if (target.type === "checkbox") target.checked = Boolean(val);
+          else target.value = val;
         }
-      } else if (which === "newFlight") {
-        state.touchedNew.add(field);
+      } else if (lato === "nuovo") {
+        app.modificati.add(k);
       }
 
-      highlightChanges();
-      generateSCR();
+      marcaDifferenze();
+      aggiorna();
     }
 
-    // Attiva/disattiva un giorno della settimana (1..7). Se tutti spenti -> Formato Corto
-    function toggleDay(which, idx) {
-      state[which].days[idx] = !state[which].days[idx];
-
-      if (which === "oldFlight" && !state.touchedNew.has("days")) {
-        state.newFlight.days = [...state.oldFlight.days];
-        renderFlightForm("newFlight");
-      } else if (which === "newFlight") {
-        state.touchedNew.add("days");
+    function toggleGiorno(lato, idx) {
+      app[lato].days[idx] = !app[lato].days[idx];
+      if (lato === "old" && !app.modificati.has("days")) {
+        app.nuovo.days = [...app.old.days];
+        disegnaForm("nuovo");
+      } else if (lato === "nuovo") {
+        app.modificati.add("days");
       }
-
-      renderFlightForm(which);
-      highlightChanges();
-      generateSCR();
+      disegnaForm(lato);
+      marcaDifferenze();
+      aggiorna();
     }
 
-    // Azzera tutti i giorni per attivare subito il Formato Corto (senza data fine e frequenza)
-    function clearDays(which) {
-      state[which].days = [false, false, false, false, false, false, false];
-
-      if (which === "oldFlight" && !state.touchedNew.has("days")) {
-        state.newFlight.days = [false, false, false, false, false, false, false];
-        renderFlightForm("newFlight");
-      } else if (which === "newFlight") {
-        state.touchedNew.add("days");
+    function azzeraFreq(lato) {
+      app[lato].days = [false, false, false, false, false, false, false];
+      if (lato === "old" && !app.modificati.has("days")) {
+        app.nuovo.days = [false, false, false, false, false, false, false];
+        disegnaForm("nuovo");
+      } else if (lato === "nuovo") {
+        app.modificati.add("days");
       }
-
-      renderFlightForm(which);
-      highlightChanges();
-      generateSCR();
+      disegnaForm(lato);
+      marcaDifferenze();
+      aggiorna();
     }
 
-    // Imposta Data Fine = Data Inizio e seleziona quel singolo giorno della settimana
-    function setOneDay(which) {
-      const start = state[which].startDate;
-      if (!start) return;
-      updateField(which, "endDate", start);
-
-      const d = new Date(`${start}T00:00:00Z`);
-      const dayIdx = (d.getUTCDay() + 6) % 7;
-      state[which].days = state[which].days.map((_, i) => i === dayIdx);
-
-      if (which === "oldFlight" && !state.touchedNew.has("days")) {
-        state.newFlight.days = [...state.oldFlight.days];
-        renderFlightForm("newFlight");
+    function giornoSingolo(lato) {
+      const dal = app[lato].dal;
+      if (!dal) return;
+      setCampo(lato, "al", dal);
+      const dt = new Date(`${dal}T00:00:00Z`);
+      const idx = (dt.getUTCDay() + 6) % 7;
+      app[lato].days = app[lato].days.map((_, i) => i === idx);
+      if (lato === "old" && !app.modificati.has("days")) {
+        app.nuovo.days = [...app.old.days];
+        disegnaForm("nuovo");
       }
-
-      renderFlightForm(which);
-      highlightChanges();
-      generateSCR();
+      disegnaForm(lato);
+      marcaDifferenze();
+      aggiorna();
     }
 
-    // Copia tutti i dati dal Vecchio Volo al Nuovo Volo
-    function copyOldToNew() {
-      state.newFlight = JSON.parse(JSON.stringify(state.oldFlight));
-      state.touchedNew.clear();
-      renderFlightForm("newFlight");
-      highlightChanges();
-      generateSCR();
+    function riallinea() {
+      app.nuovo = JSON.parse(JSON.stringify(app.old));
+      app.modificati.clear();
+      disegnaForm("nuovo");
+      marcaDifferenze();
+      aggiorna();
     }
 
-    // Evidenzia in giallo i campi cambiati nella colonna Nuovo Volo
-    function highlightChanges() {
-      const keys = ["arrFlight", "depFlight", "seats", "aircraft", "service", "startDate", "endDate", "origin", "arrTime", "depTime", "dest"];
-      keys.forEach((k) => {
-        const el = document.getElementById(`newFlight-${k}`);
+    function marcaDifferenze() {
+      const campi = ["arrFlt", "depFlt", "seats", "ac", "svc", "dal", "al", "orig", "arrTime", "depTime", "dest"];
+      campi.forEach(k => {
+        const el = document.getElementById(`nuovo-${k}`);
         if (!el) return;
-        const diff = state.mode === "SCR" && String(state.oldFlight[k]).toUpperCase() !== String(state.newFlight[k]).toUpperCase();
-        el.classList.toggle("changed", diff);
+        const diverso = app.mode === "SCR" && String(app.old[k]).toUpperCase() !== String(app.nuovo[k]).toUpperCase();
+        el.classList.toggle("diff", diverso);
       });
     }
 
-    /* ==========================================================================
-       4. REGOLE IATA SSIM CAP. 6 E GENERAZIONE MESSAGGIO SCR
-       ========================================================================== */
-    function cleanAscii(str) {
-      return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "").toUpperCase().trim();
+    // --- Formattazione IATA SSIM Cap. 6 ---
+
+    function ascii(s) {
+      return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "").toUpperCase().trim();
     }
 
-    function toDDMMM(iso) {
+    function ddmmm(iso) {
       if (!iso) return "00XXX";
       const d = new Date(`${iso}T00:00:00Z`);
       if (isNaN(d.getTime())) return "00XXX";
-      return String(d.getUTCDate()).padStart(2, "0") + MONTHS[d.getUTCMonth()];
+      return String(d.getUTCDate()).padStart(2, "0") + MESI[d.getUTCMonth()];
     }
 
-    // Calcola la stagione IATA (Sxx da ultima dom marzo, Wxx da ultima dom ottobre)
-    function calcSeason(iso) {
+    // Sxx dall'ultima domenica di marzo, Wxx dall'ultima domenica di ottobre
+    function stagioneIATA(iso) {
       const d = new Date(`${iso}T00:00:00Z`);
       if (isNaN(d.getTime())) return "W26";
       const y = d.getUTCFullYear();
       const mar31 = new Date(Date.UTC(y, 2, 31));
-      const sunMar = new Date(Date.UTC(y, 2, 31 - mar31.getUTCDay()));
+      const domMar = new Date(Date.UTC(y, 2, 31 - mar31.getUTCDay()));
       const oct31 = new Date(Date.UTC(y, 9, 31));
-      const sunOct = new Date(Date.UTC(y, 9, 31 - oct31.getUTCDay()));
+      const domOct = new Date(Date.UTC(y, 9, 31 - oct31.getUTCDay()));
 
-      if (d >= sunMar && d < sunOct) return `S${String(y).slice(-2)}`;
-      if (d >= sunOct) return `W${String(y).slice(-2)}`;
+      if (d >= domMar && d < domOct) return `S${String(y).slice(-2)}`;
+      if (d >= domOct) return `W${String(y).slice(-2)}`;
+      // da gennaio a marzo prima del cambio ora vale ancora la Winter dell'anno prima
       return `W${String(y - 1).slice(-2)}`;
     }
 
-    // Restituisce "14DEC20DEC 1234500" se c'è frequenza, oppure solo "14DEC" (Formato Corto) se nessun giorno è attivo
-    function formatDateAndFreq(f) {
-      const start = toDDMMM(f.startDate);
-      const hasFreq = f.days.some(Boolean);
-      if (!hasFreq) {
-        return start; // Formato Corto IATA: omesse data fine e frequenza
-      }
-      const end = toDDMMM(f.endDate);
-      const days = f.days.map((on, i) => (on ? String(i + 1) : "0")).join("");
-      return `${start}${end} ${days}`;
+    function bloccoDataFreq(d) {
+      const ini = ddmmm(d.dal);
+      if (!d.days.some(Boolean)) return ini; // formato corto single-day senza data fine né frequenza
+      const fine = ddmmm(d.al);
+      const freq = d.days.map((on, i) => (on ? String(i + 1) : "0")).join("");
+      return `${ini}${fine} ${freq}`;
     }
 
-    // Costruisce la riga TURNAROUND (Arrivo + Partenza sulla stessa riga)
-    function buildTurnaroundLine(code, f) {
-      const arr = cleanAscii(f.arrFlight).replace(/\s+/g, "");
-      const dep = cleanAscii(f.depFlight).replace(/\s+/g, "");
-      const dateFreq = formatDateAndFreq(f);
-      const ac = `${String(f.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3)}${cleanAscii(f.aircraft).padEnd(3, "X").slice(0, 3)}`;
-      const orig = cleanAscii(f.origin).slice(0, 3);
-      const dest = cleanAscii(f.dest).slice(0, 3);
-      const arrT = String(f.arrTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
-      const depT = String(f.depTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
-      const ovn = f.overnight ? "1" : "";
-      const svc = cleanAscii(f.service || "J").slice(0, 1);
-
-      return `${code}${arr} ${dep} ${dateFreq} ${ac} ${orig}${arrT} ${depT}${ovn}${dest} ${svc}${svc}`;
+    function bloccoMacchina(d) {
+      const posti = String(d.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3);
+      const tipo = ascii(d.ac).padEnd(3, "X").slice(0, 3);
+      return `${posti}${tipo}`;
     }
 
-    // Costruisce la sola riga ARRIVO (Formato Esteso - nessun spazio tra codice azione e volo)
-    function buildArrivalLine(code, f) {
-      const arr = cleanAscii(f.arrFlight).replace(/\s+/g, "");
+    function rigaTurnaround(cod, d) {
+      const arr = ascii(d.arrFlt).replace(/\s+/g, "");
+      const dep = ascii(d.depFlt).replace(/\s+/g, "");
+      const orig = ascii(d.orig).slice(0, 3);
+      const dest = ascii(d.dest).slice(0, 3);
+      const tArr = String(d.arrTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+      const tDep = String(d.depTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+      const ovn = d.ovn ? "1" : "";
+      const svc = ascii(d.svc || "J").slice(0, 1);
+
+      return `${cod}${arr} ${dep} ${bloccoDataFreq(d)} ${bloccoMacchina(d)} ${orig}${tArr} ${tDep}${ovn}${dest} ${svc}${svc}`;
+    }
+
+    function rigaArrivo(cod, d) {
+      const arr = ascii(d.arrFlt).replace(/\s+/g, "");
       if (!arr) return null;
-      const dateFreq = formatDateAndFreq(f);
-      const ac = `${String(f.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3)}${cleanAscii(f.aircraft).padEnd(3, "X").slice(0, 3)}`;
-      const orig = cleanAscii(f.origin).slice(0, 3);
-      const arrT = String(f.arrTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
-      const svc = cleanAscii(f.service || "J").slice(0, 1);
-
-      return `${code}${arr} ${dateFreq} ${ac} ${orig}${arrT} ${svc}`;
+      const orig = ascii(d.orig).slice(0, 3);
+      const tArr = String(d.arrTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+      const svc = ascii(d.svc || "J").slice(0, 1);
+      return `${cod}${arr} ${bloccoDataFreq(d)} ${bloccoMacchina(d)} ${orig}${tArr} ${svc}`;
     }
 
-    // Costruisce la sola riga PARTENZA (Formato Esteso - UNO spazio obbligatorio tra codice azione e volo)
-    function buildDepartureLine(code, f) {
-      const dep = cleanAscii(f.depFlight).replace(/\s+/g, "");
+    function rigaPartenza(cod, d) {
+      const dep = ascii(d.depFlt).replace(/\s+/g, "");
       if (!dep) return null;
-      const dateFreq = formatDateAndFreq(f);
-      const ac = `${String(f.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3)}${cleanAscii(f.aircraft).padEnd(3, "X").slice(0, 3)}`;
-      const dest = cleanAscii(f.dest).slice(0, 3);
-      const depT = String(f.depTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
-      const ovn = f.overnight ? "1" : "";
-      const svc = cleanAscii(f.service || "J").slice(0, 1);
-
-      return `${code} ${dep} ${dateFreq} ${ac} ${depT}${ovn}${dest} ${svc}`;
+      const dest = ascii(d.dest).slice(0, 3);
+      const tDep = String(d.depTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+      const ovn = d.ovn ? "1" : "";
+      const svc = ascii(d.svc || "J").slice(0, 1);
+      // attenzione: per la sola partenza IATA vuole uno spazio tra codice azione e numero volo
+      return `${cod} ${dep} ${bloccoDataFreq(d)} ${bloccoMacchina(d)} ${tDep}${ovn}${dest} ${svc}`;
     }
 
-    // Assembla l'intero messaggio SCR in base a modalità (SCR/NEW/CANCEL) e formato (TURNAROUND/ESTESO)
-    function generateSCR() {
-      const airport = cleanAscii(document.getElementById("airport").value) || "XXX";
-      const email = document.getElementById("senderEmail").value.trim().toLowerCase();
-      const refFlight = state.mode === "SCR" ? state.newFlight : state.oldFlight;
+    function aggiorna() {
+      const apt = ascii(document.getElementById("apt").value) || "XXX";
+      const mail = document.getElementById("mail").value.trim().toLowerCase();
+      const rif = app.mode === "SCR" ? app.nuovo : app.old;
 
-      const seasonEl = document.getElementById("season");
-      if (!seasonEl.dataset.manual) {
-        seasonEl.value = calcSeason(refFlight.startDate);
+      const ssnEl = document.getElementById("season");
+      if (!ssnEl.dataset.manual) {
+        ssnEl.value = stagioneIATA(rif.dal);
       }
-      const season = cleanAscii(seasonEl.value) || calcSeason(refFlight.startDate);
-      const todayDDMMM = toDDMMM(new Date().toISOString().slice(0, 10));
+      const ssn = ascii(ssnEl.value) || stagioneIATA(rif.dal);
+      const oggi = ddmmm(new Date().toISOString().slice(0, 10));
 
-      // Header standard
-      const lines = ["SCR"];
-      if (email) lines.push(`/${email}`);
-      lines.push(season, todayDDMMM, airport);
+      const righe = ["SCR"];
+      if (mail) righe.push(`/${mail}`);
+      righe.push(ssn, oggi, apt);
 
-      const warnings = [];
-      const isShortActive = !state.oldFlight.days.some(Boolean) || (state.mode === "SCR" && !state.newFlight.days.some(Boolean));
+      const avvisi = [];
 
-      if (state.format === "TURNAROUND") {
-        // --- FORMATO TURNAROUND (RIGA UNICA COLLEGATA) ---
-        if (state.mode === "NEW") {
-          lines.push(buildTurnaroundLine("N", state.oldFlight));
-        } else if (state.mode === "CANCEL") {
-          lines.push(buildTurnaroundLine("D", state.oldFlight));
+      if (app.fmt === "TURN") {
+        if (app.mode === "NEW") {
+          righe.push(rigaTurnaround("N", app.old));
+        } else if (app.mode === "CANCEL") {
+          righe.push(rigaTurnaround("D", app.old));
         } else {
-          const lineC = buildTurnaroundLine("C", state.oldFlight);
-          const lineR = buildTurnaroundLine("R", state.newFlight);
-          lines.push(lineC, lineR);
-          if (lineC.slice(1) === lineR.slice(1)) {
-            warnings.push("Vecchio Volo (C) e Nuovo Volo (R) sono identici: modifica almeno un campo a destra.");
+          const rC = rigaTurnaround("C", app.old);
+          const rR = rigaTurnaround("R", app.nuovo);
+          righe.push(rC, rR);
+          if (rC.slice(1) === rR.slice(1)) {
+            avvisi.push("Vecchio e nuovo volo sono identici: modifica almeno un campo a destra.");
           }
         }
       } else {
-        // --- FORMATO ESTESO (RIGHE SEPARATE ARRIVO E PARTENZA) ---
-        if (state.mode === "NEW" || state.mode === "CANCEL") {
-          const code = state.mode === "NEW" ? "N" : "D";
-          const arrLine = buildArrivalLine(code, state.oldFlight);
-          const depLine = buildDepartureLine(code, state.oldFlight);
-          if (arrLine) lines.push(arrLine);
-          if (depLine) lines.push(depLine);
-          if (!arrLine && !depLine) warnings.push("Inserisci almeno un numero di volo (Arrivo o Partenza).");
+        if (app.mode === "NEW" || app.mode === "CANCEL") {
+          const c = app.mode === "NEW" ? "N" : "D";
+          const a = rigaArrivo(c, app.old);
+          const p = rigaPartenza(c, app.old);
+          if (a) righe.push(a);
+          if (p) righe.push(p);
+          if (!a && !p) avvisi.push("Inserisci almeno il volo di arrivo o quello di partenza.");
         } else {
-          const cArr = buildArrivalLine("C", state.oldFlight);
-          const rArr = buildArrivalLine("R", state.newFlight);
-          const cDep = buildDepartureLine("C", state.oldFlight);
-          const rDep = buildDepartureLine("R", state.newFlight);
+          const cA = rigaArrivo("C", app.old);
+          const rA = rigaArrivo("R", app.nuovo);
+          const cP = rigaPartenza("C", app.old);
+          const rP = rigaPartenza("R", app.nuovo);
 
-          const arrChanged = cArr && rArr && cArr.slice(1) !== rArr.slice(1);
-          const depChanged = cDep && rDep && cDep.slice(1) !== rDep.slice(1);
+          const modA = cA && rA && cA.slice(1) !== rA.slice(1);
+          const modP = cP && rP && cP.slice(1) !== rP.slice(1);
 
-          if (arrChanged) lines.push(cArr, rArr);
-          if (depChanged) lines.push(cDep, rDep);
+          if (modA) righe.push(cA, rA);
+          if (modP) righe.push(cP, rP);
 
-          if (!arrChanged && !depChanged) {
-            if (cArr && rArr) lines.push(cArr, rArr);
-            if (cDep && rDep) lines.push(cDep, rDep);
-            warnings.push("Vecchio Volo (C) e Nuovo Volo (R) sono identici: modifica l'orario o la data nel Nuovo Volo.");
+          if (!modA && !modP) {
+            if (cA && rA) righe.push(cA, rA);
+            if (cP && rP) righe.push(cP, rP);
+            avvisi.push("Nessuna variazione rilevata tra vecchio e nuovo volo.");
           }
         }
       }
 
-      // Eventuale nota SI + chiusura obbligatoria GI
-      const si = cleanAscii(document.getElementById("siNote").value);
-      if (si) lines.push(si.startsWith("SI ") ? si : `SI ${si}`);
-      lines.push("GI BRGDS");
+      const si = ascii(document.getElementById("si").value);
+      if (si) righe.push(si.startsWith("SI ") ? si : `SI ${si}`);
+      righe.push("GI BRGDS");
 
-      document.getElementById("scr-output").textContent = lines.join("\n");
+      document.getElementById("out").textContent = righe.join("\n");
 
-      // Aggiorna barra di stato
-      const status = document.getElementById("status-bar");
-      if (warnings.length === 0) {
-        status.className = "status-bar status-ok";
-        status.textContent = isShortActive
-          ? "Sintassi IATA pronta (Formato Corto Single-Day: data fine e frequenza omesse)."
-          : "Sintassi IATA pronta per l'invio.";
+      const bar = document.getElementById("msg-bar");
+      if (avvisi.length === 0) {
+        const corto = !app.old.days.some(Boolean) || (app.mode === "SCR" && !app.nuovo.days.some(Boolean));
+        bar.className = "msg-bar ok";
+        bar.textContent = corto ? "Pronto (formato corto senza frequenza)." : "Sintassi pronta.";
       } else {
-        status.className = "status-bar status-warn";
-        status.textContent = warnings.join(" ");
+        bar.className = "msg-bar warn";
+        bar.textContent = avvisi.join(" ");
       }
     }
 
-    /* ==========================================================================
-       5. UTILITÀ (INCOLLA RIGA K, COPIA NEGLI APPUNTI, EMAIL, OROLOGIO UTC)
-       ========================================================================== */
-    function pasteCoordinatorLine() {
-      const raw = prompt("Incolla una riga esistente del coordinatore (sia formato completo sia formato corto senza frequenza):");
-      if (!raw) return;
-      const clean = cleanAscii(raw);
+    // Importazione rapida da riga ricevuta dal coordinatore
+    function importaRiga() {
+      const txt = prompt("Incolla la riga del coordinatore (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ):");
+      if (!txt) return;
+      const clean = ascii(txt);
 
-      const parseDate = (ddmmm) => {
-        const day = ddmmm.slice(0, 2);
-        const monIdx = MONTHS.indexOf(ddmmm.slice(2, 5));
+      const parseData = (s) => {
+        const gg = s.slice(0, 2);
+        const idx = MESI.indexOf(s.slice(2, 5));
         const now = new Date();
-        let yr = now.getUTCFullYear();
-        if (monIdx < now.getUTCMonth() - 6) yr += 1;
-        return `${yr}-${String(monIdx + 1).padStart(2, "0")}-${day}`;
+        let yy = now.getUTCFullYear();
+        if (idx < now.getUTCMonth() - 6) yy += 1;
+        return `${yy}-${String(idx + 1).padStart(2, "0")}-${gg}`;
       };
 
-      // Pattern 1: Turnaround con periodo e frequenza (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ)
       const mFull = clean.match(/^([A-Z])\s*([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})(\d{2}[A-Z]{3})\s+([0-7]{7})\s+(\d{3})([A-Z0-9]{3})\s+([A-Z]{3})(\d{4})\s+(\d{4})(1?)([A-Z]{3})\s+([A-Z]{2})$/);
-      // Pattern 2: Turnaround corto senza data fine/frequenza (es. KAZ123 AZ124 15DEC 180320 MXP0800 0850MXP JJ)
       const mShort = clean.match(/^([A-Z])\s*([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})\s+(\d{3})([A-Z0-9]{3})\s+([A-Z]{3})(\d{4})\s+(\d{4})(1?)([A-Z]{3})\s+([A-Z]{2})$/);
 
-      let imported = null;
-
+      let imp = null;
       if (mFull) {
-        imported = {
-          arrFlight: mFull[2],
-          depFlight: mFull[3],
-          startDate: parseDate(mFull[4]),
-          endDate: parseDate(mFull[5]),
-          days: mFull[6].split("").map((c) => c !== "0"),
-          seats: mFull[7],
-          aircraft: mFull[8],
-          origin: mFull[9],
-          arrTime: mFull[10],
-          depTime: mFull[11],
-          overnight: mFull[12] === "1",
-          dest: mFull[13],
-          service: mFull[14][0]
+        imp = {
+          arrFlt: mFull[2], depFlt: mFull[3],
+          dal: parseData(mFull[4]), al: parseData(mFull[5]),
+          days: mFull[6].split("").map(c => c !== "0"),
+          seats: mFull[7], ac: mFull[8], orig: mFull[9],
+          arrTime: mFull[10], depTime: mFull[11], ovn: mFull[12] === "1",
+          dest: mFull[13], svc: mFull[14][0]
         };
       } else if (mShort) {
-        const singleDate = parseDate(mShort[4]);
-        imported = {
-          arrFlight: mShort[2],
-          depFlight: mShort[3],
-          startDate: singleDate,
-          endDate: singleDate,
+        const dt = parseData(mShort[4]);
+        imp = {
+          arrFlt: mShort[2], depFlt: mShort[3],
+          dal: dt, al: dt,
           days: [false, false, false, false, false, false, false],
-          seats: mShort[5],
-          aircraft: mShort[6],
-          origin: mShort[7],
-          arrTime: mShort[8],
-          depTime: mShort[9],
-          overnight: mShort[10] === "1",
-          dest: mShort[11],
-          service: mShort[12][0]
+          seats: mShort[5], ac: mShort[6], orig: mShort[7],
+          arrTime: mShort[8], depTime: mShort[9], ovn: mShort[10] === "1",
+          dest: mShort[11], svc: mShort[12][0]
         };
       } else {
-        alert("Riga non riconosciuta: verifica che sia una riga Turnaround IATA valida.");
+        alert("Formato riga non riconosciuto.");
         return;
       }
 
-      state.oldFlight = JSON.parse(JSON.stringify(imported));
-      state.newFlight = JSON.parse(JSON.stringify(imported));
-      state.touchedNew.clear();
-
-      renderFlightForm("oldFlight");
-      renderFlightForm("newFlight");
-      highlightChanges();
-      generateSCR();
+      app.old = JSON.parse(JSON.stringify(imp));
+      app.nuovo = JSON.parse(JSON.stringify(imp));
+      app.modificati.clear();
+      disegnaForm("old");
+      disegnaForm("nuovo");
+      marcaDifferenze();
+      aggiorna();
     }
 
-    function setQuickSI(txt) {
-      document.getElementById("siNote").value = txt;
-      generateSCR();
+    function mettiSI(t) {
+      document.getElementById("si").value = t;
+      aggiorna();
     }
 
-    async function copySCR() {
-      const text = document.getElementById("scr-output").textContent;
-      await navigator.clipboard.writeText(text);
-      const btn = document.getElementById("btn-copy");
-      btn.textContent = "Copiato!";
-      setTimeout(() => (btn.textContent = "Copia SCR"), 1500);
+    async function copia() {
+      await navigator.clipboard.writeText(document.getElementById("out").textContent);
+      const b = document.getElementById("btn-copy");
+      b.textContent = "Copiato!";
+      setTimeout(() => (b.textContent = "Copia SCR"), 1400);
     }
 
-    function sendMail() {
-      const apt = cleanAscii(document.getElementById("airport").value) || "XXX";
-      const ssn = cleanAscii(document.getElementById("season").value) || "W26";
-      const body = encodeURIComponent(document.getElementById("scr-output").textContent);
+    function apriMail() {
+      const apt = ascii(document.getElementById("apt").value) || "XXX";
+      const ssn = ascii(document.getElementById("season").value) || "W26";
+      const body = encodeURIComponent(document.getElementById("out").textContent);
       window.location.href = `mailto:?subject=SCR%20${apt}%20${ssn}&body=${body}`;
     }
 
-    function tickUtc() {
-      const now = new Date();
-      document.getElementById("utcClock").value =
-        `${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}:${String(now.getUTCSeconds()).padStart(2, "0")} UTC`;
+    function orologio() {
+      const n = new Date();
+      document.getElementById("clock").value =
+        `${String(n.getUTCHours()).padStart(2, "0")}:${String(n.getUTCMinutes()).padStart(2, "0")}:${String(n.getUTCSeconds()).padStart(2, "0")} UTC`;
     }
 
-    // Avvio iniziale
     document.addEventListener("DOMContentLoaded", () => {
-      renderFlightForm("oldFlight");
-      renderFlightForm("newFlight");
-      document.getElementById("airport").addEventListener("input", generateSCR);
-      document.getElementById("senderEmail").addEventListener("input", generateSCR);
-      document.getElementById("siNote").addEventListener("input", generateSCR);
-      document.getElementById("season").addEventListener("input", (e) => {
+      disegnaForm("old");
+      disegnaForm("nuovo");
+      document.getElementById("apt").addEventListener("input", aggiorna);
+      document.getElementById("mail").addEventListener("input", aggiorna);
+      document.getElementById("si").addEventListener("input", aggiorna);
+      document.getElementById("season").addEventListener("input", e => {
         e.target.dataset.manual = e.target.value.trim() ? "1" : "";
-        generateSCR();
+        aggiorna();
       });
-      tickUtc();
-      setInterval(tickUtc, 1000);
-      generateSCR();
+      orologio();
+      setInterval(orologio, 1000);
+      aggiorna();
     });
   </script>
 </body>
