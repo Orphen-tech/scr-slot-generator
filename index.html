@@ -36,7 +36,7 @@
     }
 
     .app {
-      max-width: 1100px;
+      max-width: 1120px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -122,10 +122,10 @@
       font-size: 0.95rem;
     }
 
-    /* Barra intestazione compatta (Aeroporto, Email, Stagione) */
+    /* Barra intestazione compatta (Aeroporto, Email, Stagione, Ora UTC) */
     .header-fields {
       display: grid;
-      grid-template-columns: 120px 1fr 120px 140px;
+      grid-template-columns: 110px 1fr 110px 140px;
       gap: 10px;
       align-items: end;
     }
@@ -147,7 +147,7 @@
     /* Righe interne compatte del form volo */
     .row-5 {
       display: grid;
-      grid-template-columns: 1fr 1fr 72px 72px 68px;
+      grid-template-columns: 1fr 1fr 68px 68px 64px;
       gap: 8px;
       margin-bottom: 10px;
     }
@@ -162,7 +162,7 @@
 
     .row-times {
       display: grid;
-      grid-template-columns: 76px 86px 86px 76px auto;
+      grid-template-columns: 74px 84px 84px 74px auto;
       gap: 8px;
       align-items: end;
     }
@@ -189,6 +189,12 @@
       background: #fff;
     }
 
+    input:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
     input.mono, select.mono {
       font-family: var(--mono);
       text-transform: uppercase;
@@ -206,7 +212,14 @@
       font-weight: 700;
     }
 
-    /* Selettore giorni 1..7 */
+    /* Selettore giorni 1..7 + tasto rapido Corto */
+    .days-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+
     .days-row {
       display: flex;
       gap: 5px;
@@ -355,7 +368,7 @@
         </span>
       </div>
 
-      <!-- Eventuali avvisi di sintassi -->
+      <!-- Stato sintassi e avvisi -->
       <div id="status-bar" class="status-bar status-ok"></div>
 
       <!-- Testo SCR finale -->
@@ -391,7 +404,7 @@
         service: "J",      // J = Linea Pax, C = Charter, F = Cargo, P = Ferry
         startDate: today,
         endDate: today,
-        days: [true, true, true, true, true, false, false], // 1234500
+        days: [true, true, true, true, true, false, false], // Se tutti false -> Formato Corto senza data fine/freq
         origin: "MXP",
         arrTime: "0800",
         depTime: "0850",
@@ -413,6 +426,7 @@
        ========================================================================== */
     function renderFlightForm(which) {
       const f = state[which];
+      const isShort = !f.days.some(Boolean); // True se nessun giorno è selezionato
       const target = document.getElementById(which === "oldFlight" ? "form-old" : "form-new");
 
       target.innerHTML = `
@@ -453,13 +467,13 @@
         <!-- Riga 2: Date Dal / Al + pulsante rapido 1 giorno -->
         <div class="row-dates">
           <div>
-            <label>Dal (UTC)</label>
+            <label>${isShort ? "Data Singola (UTC)" : "Dal (UTC)"}</label>
             <input type="date" id="${which}-startDate" value="${f.startDate}"
               onchange="updateField('${which}', 'startDate', this.value)" />
           </div>
           <div>
-            <label>Al (UTC)</label>
-            <input type="date" id="${which}-endDate" value="${f.endDate}"
+            <label>${isShort ? "Al (Omesso in corto)" : "Al (UTC)"}</label>
+            <input type="date" id="${which}-endDate" value="${f.endDate}" ${isShort ? "disabled" : ""}
               onchange="updateField('${which}', 'endDate', this.value)" />
           </div>
           <button type="button" class="btn btn-light btn-xs" style="height:33px;"
@@ -467,7 +481,11 @@
         </div>
 
         <!-- Riga 3: Giorni della settimana (1=Lun ... 7=Dom) -->
-        <label>Giorni Operativi</label>
+        <div class="days-header">
+          <label style="margin:0;">Giorni Operativi ${isShort ? "(Nessuno = Formato Corto)" : ""}</label>
+          <button type="button" class="btn btn-light btn-xs" style="padding:2px 6px; font-size:0.7rem;"
+            onclick="clearDays('${which}')">Corto (No Freq)</button>
+        </div>
         <div class="days-row">
           ${DAYS_SHORT.map((lbl, idx) => `
             <div class="day-btn ${f.days[idx] ? "active" : ""}" id="${which}-day-${idx}"
@@ -512,7 +530,6 @@
     function setMode(newMode) {
       state.mode = newMode;
 
-      // Aggiorna i colori dei pulsanti SCR / NEW / CANCEL
       document.querySelectorAll("#mode-selector button").forEach((btn) => {
         btn.className = "";
         if (btn.dataset.mode === newMode) {
@@ -554,7 +571,6 @@
     }
 
     // Aggiorna un campo e, se si sta modificando il Vecchio Volo, lo replica sul Nuovo
-    // finché l'operatore non lo ha toccato manualmente sul Nuovo Volo.
     function updateField(which, field, value) {
       state[which][field] = value;
 
@@ -573,34 +589,53 @@
       generateSCR();
     }
 
-    // Attiva/disattiva un giorno della settimana (1..7)
+    // Attiva/disattiva un giorno della settimana (1..7). Se tutti spenti -> Formato Corto
     function toggleDay(which, idx) {
-      const nextVal = !state[which].days[idx];
-      state[which].days[idx] = nextVal;
-      document.getElementById(`${which}-day-${idx}`).classList.toggle("active", nextVal);
+      state[which].days[idx] = !state[which].days[idx];
 
       if (which === "oldFlight" && !state.touchedNew.has("days")) {
         state.newFlight.days = [...state.oldFlight.days];
-        state.newFlight.days.forEach((v, i) => {
-          document.getElementById(`newFlight-day-${i}`).classList.toggle("active", v);
-        });
+        renderFlightForm("newFlight");
       } else if (which === "newFlight") {
         state.touchedNew.add("days");
       }
 
+      renderFlightForm(which);
+      highlightChanges();
       generateSCR();
     }
 
-    // Imposta Data Fine = Data Inizio e seleziona automaticamente quel singolo giorno della settimana
+    // Azzera tutti i giorni per attivare subito il Formato Corto (senza data fine e frequenza)
+    function clearDays(which) {
+      state[which].days = [false, false, false, false, false, false, false];
+
+      if (which === "oldFlight" && !state.touchedNew.has("days")) {
+        state.newFlight.days = [false, false, false, false, false, false, false];
+        renderFlightForm("newFlight");
+      } else if (which === "newFlight") {
+        state.touchedNew.add("days");
+      }
+
+      renderFlightForm(which);
+      highlightChanges();
+      generateSCR();
+    }
+
+    // Imposta Data Fine = Data Inizio e seleziona quel singolo giorno della settimana
     function setOneDay(which) {
       const start = state[which].startDate;
       if (!start) return;
       updateField(which, "endDate", start);
-      document.getElementById(`${which}-endDate`).value = start;
 
       const d = new Date(`${start}T00:00:00Z`);
-      const dayIdx = (d.getUTCDay() + 6) % 7; // Converte Domenica=0 in 6, Lunedì=1 in 0
+      const dayIdx = (d.getUTCDay() + 6) % 7;
       state[which].days = state[which].days.map((_, i) => i === dayIdx);
+
+      if (which === "oldFlight" && !state.touchedNew.has("days")) {
+        state.newFlight.days = [...state.oldFlight.days];
+        renderFlightForm("newFlight");
+      }
+
       renderFlightForm(which);
       highlightChanges();
       generateSCR();
@@ -655,12 +690,23 @@
       return `W${String(y - 1).slice(-2)}`;
     }
 
+    // Restituisce "14DEC20DEC 1234500" se c'è frequenza, oppure solo "14DEC" (Formato Corto) se nessun giorno è attivo
+    function formatDateAndFreq(f) {
+      const start = toDDMMM(f.startDate);
+      const hasFreq = f.days.some(Boolean);
+      if (!hasFreq) {
+        return start; // Formato Corto IATA: omesse data fine e frequenza
+      }
+      const end = toDDMMM(f.endDate);
+      const days = f.days.map((on, i) => (on ? String(i + 1) : "0")).join("");
+      return `${start}${end} ${days}`;
+    }
+
     // Costruisce la riga TURNAROUND (Arrivo + Partenza sulla stessa riga)
     function buildTurnaroundLine(code, f) {
       const arr = cleanAscii(f.arrFlight).replace(/\s+/g, "");
       const dep = cleanAscii(f.depFlight).replace(/\s+/g, "");
-      const period = `${toDDMMM(f.startDate)}${toDDMMM(f.endDate)}`;
-      const days = f.days.map((on, i) => (on ? String(i + 1) : "0")).join("");
+      const dateFreq = formatDateAndFreq(f);
       const ac = `${String(f.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3)}${cleanAscii(f.aircraft).padEnd(3, "X").slice(0, 3)}`;
       const orig = cleanAscii(f.origin).slice(0, 3);
       const dest = cleanAscii(f.dest).slice(0, 3);
@@ -669,36 +715,34 @@
       const ovn = f.overnight ? "1" : "";
       const svc = cleanAscii(f.service || "J").slice(0, 1);
 
-      return `${code}${arr} ${dep} ${period} ${days} ${ac} ${orig}${arrT} ${depT}${ovn}${dest} ${svc}${svc}`;
+      return `${code}${arr} ${dep} ${dateFreq} ${ac} ${orig}${arrT} ${depT}${ovn}${dest} ${svc}${svc}`;
     }
 
     // Costruisce la sola riga ARRIVO (Formato Esteso - nessun spazio tra codice azione e volo)
     function buildArrivalLine(code, f) {
       const arr = cleanAscii(f.arrFlight).replace(/\s+/g, "");
       if (!arr) return null;
-      const period = `${toDDMMM(f.startDate)}${toDDMMM(f.endDate)}`;
-      const days = f.days.map((on, i) => (on ? String(i + 1) : "0")).join("");
+      const dateFreq = formatDateAndFreq(f);
       const ac = `${String(f.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3)}${cleanAscii(f.aircraft).padEnd(3, "X").slice(0, 3)}`;
       const orig = cleanAscii(f.origin).slice(0, 3);
       const arrT = String(f.arrTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
       const svc = cleanAscii(f.service || "J").slice(0, 1);
 
-      return `${code}${arr} ${period} ${days} ${ac} ${orig}${arrT} ${svc}`;
+      return `${code}${arr} ${dateFreq} ${ac} ${orig}${arrT} ${svc}`;
     }
 
     // Costruisce la sola riga PARTENZA (Formato Esteso - UNO spazio obbligatorio tra codice azione e volo)
     function buildDepartureLine(code, f) {
       const dep = cleanAscii(f.depFlight).replace(/\s+/g, "");
       if (!dep) return null;
-      const period = `${toDDMMM(f.startDate)}${toDDMMM(f.endDate)}`;
-      const days = f.days.map((on, i) => (on ? String(i + 1) : "0")).join("");
+      const dateFreq = formatDateAndFreq(f);
       const ac = `${String(f.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3)}${cleanAscii(f.aircraft).padEnd(3, "X").slice(0, 3)}`;
       const dest = cleanAscii(f.dest).slice(0, 3);
       const depT = String(f.depTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
       const ovn = f.overnight ? "1" : "";
       const svc = cleanAscii(f.service || "J").slice(0, 1);
 
-      return `${code} ${dep} ${period} ${days} ${ac} ${depT}${ovn}${dest} ${svc}`;
+      return `${code} ${dep} ${dateFreq} ${ac} ${depT}${ovn}${dest} ${svc}`;
     }
 
     // Assembla l'intero messaggio SCR in base a modalità (SCR/NEW/CANCEL) e formato (TURNAROUND/ESTESO)
@@ -720,6 +764,7 @@
       lines.push(season, todayDDMMM, airport);
 
       const warnings = [];
+      const isShortActive = !state.oldFlight.days.some(Boolean) || (state.mode === "SCR" && !state.newFlight.days.some(Boolean));
 
       if (state.format === "TURNAROUND") {
         // --- FORMATO TURNAROUND (RIGA UNICA COLLEGATA) ---
@@ -745,7 +790,6 @@
           if (depLine) lines.push(depLine);
           if (!arrLine && !depLine) warnings.push("Inserisci almeno un numero di volo (Arrivo o Partenza).");
         } else {
-          // Modalità SCR in Formato Esteso: confronta separatamente Arrivo e Partenza
           const cArr = buildArrivalLine("C", state.oldFlight);
           const rArr = buildArrivalLine("R", state.newFlight);
           const cDep = buildDepartureLine("C", state.oldFlight);
@@ -757,7 +801,6 @@
           if (arrChanged) lines.push(cArr, rArr);
           if (depChanged) lines.push(cDep, rDep);
 
-          // Se non è ancora stato modificato nulla, mostra comunque le coppie così l'utente vede l'anteprima
           if (!arrChanged && !depChanged) {
             if (cArr && rArr) lines.push(cArr, rArr);
             if (cDep && rDep) lines.push(cDep, rDep);
@@ -777,7 +820,9 @@
       const status = document.getElementById("status-bar");
       if (warnings.length === 0) {
         status.className = "status-bar status-ok";
-        status.textContent = "Sintassi IATA pronta per l'invio.";
+        status.textContent = isShortActive
+          ? "Sintassi IATA pronta (Formato Corto Single-Day: data fine e frequenza omesse)."
+          : "Sintassi IATA pronta per l'invio.";
       } else {
         status.className = "status-bar status-warn";
         status.textContent = warnings.join(" ");
@@ -788,16 +833,9 @@
        5. UTILITÀ (INCOLLA RIGA K, COPIA NEGLI APPUNTI, EMAIL, OROLOGIO UTC)
        ========================================================================== */
     function pasteCoordinatorLine() {
-      const raw = prompt("Incolla una riga esistente del coordinatore (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ):");
+      const raw = prompt("Incolla una riga esistente del coordinatore (sia formato completo sia formato corto senza frequenza):");
       if (!raw) return;
       const clean = cleanAscii(raw);
-
-      // Riconosce formato Turnaround (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ)
-      const m = clean.match(/^([A-Z])\s*([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})(\d{2}[A-Z]{3})\s+([0-7]{7})\s+(\d{3})([A-Z0-9]{3})\s+([A-Z]{3})(\d{4})\s+(\d{4})(1?)([A-Z]{3})\s+([A-Z]{2})$/);
-      if (!m) {
-        alert("Riga non riconosciuta: assicurati che sia una riga Turnaround completa.");
-        return;
-      }
 
       const parseDate = (ddmmm) => {
         const day = ddmmm.slice(0, 2);
@@ -808,21 +846,50 @@
         return `${yr}-${String(monIdx + 1).padStart(2, "0")}-${day}`;
       };
 
-      const imported = {
-        arrFlight: m[2],
-        depFlight: m[3],
-        startDate: parseDate(m[4]),
-        endDate: parseDate(m[5]),
-        days: m[6].split("").map((c) => c !== "0"),
-        seats: m[7],
-        aircraft: m[8],
-        origin: m[9],
-        arrTime: m[10],
-        depTime: m[11],
-        overnight: m[12] === "1",
-        dest: m[13],
-        service: m[14][0]
-      };
+      // Pattern 1: Turnaround con periodo e frequenza (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ)
+      const mFull = clean.match(/^([A-Z])\s*([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})(\d{2}[A-Z]{3})\s+([0-7]{7})\s+(\d{3})([A-Z0-9]{3})\s+([A-Z]{3})(\d{4})\s+(\d{4})(1?)([A-Z]{3})\s+([A-Z]{2})$/);
+      // Pattern 2: Turnaround corto senza data fine/frequenza (es. KAZ123 AZ124 15DEC 180320 MXP0800 0850MXP JJ)
+      const mShort = clean.match(/^([A-Z])\s*([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})\s+(\d{3})([A-Z0-9]{3})\s+([A-Z]{3})(\d{4})\s+(\d{4})(1?)([A-Z]{3})\s+([A-Z]{2})$/);
+
+      let imported = null;
+
+      if (mFull) {
+        imported = {
+          arrFlight: mFull[2],
+          depFlight: mFull[3],
+          startDate: parseDate(mFull[4]),
+          endDate: parseDate(mFull[5]),
+          days: mFull[6].split("").map((c) => c !== "0"),
+          seats: mFull[7],
+          aircraft: mFull[8],
+          origin: mFull[9],
+          arrTime: mFull[10],
+          depTime: mFull[11],
+          overnight: mFull[12] === "1",
+          dest: mFull[13],
+          service: mFull[14][0]
+        };
+      } else if (mShort) {
+        const singleDate = parseDate(mShort[4]);
+        imported = {
+          arrFlight: mShort[2],
+          depFlight: mShort[3],
+          startDate: singleDate,
+          endDate: singleDate,
+          days: [false, false, false, false, false, false, false],
+          seats: mShort[5],
+          aircraft: mShort[6],
+          origin: mShort[7],
+          arrTime: mShort[8],
+          depTime: mShort[9],
+          overnight: mShort[10] === "1",
+          dest: mShort[11],
+          service: mShort[12][0]
+        };
+      } else {
+        alert("Riga non riconosciuta: verifica che sia una riga Turnaround IATA valida.");
+        return;
+      }
 
       state.oldFlight = JSON.parse(JSON.stringify(imported));
       state.newFlight = JSON.parse(JSON.stringify(imported));
