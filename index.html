@@ -412,3 +412,817 @@
       <h2 class="card-title">2. Intestazione Messaggio (Header) e Importazione Rapida</h2>
       <div class="grid-3">
         <div class="form-group">
+          <label for="airport">Aeroporto Coordinato (3 lettere IATA)</label>
+          <input type="text" id="airport" class="mono" maxlength="3" value="FCO" placeholder="es. FCO" />
+        </div>
+        <div class="form-group">
+          <label for="senderEmail">Email Mittente (Opzionale ma consigliata)</label>
+          <input type="email" id="senderEmail" value="ops@airline.com" placeholder="es. ops@compagnia.com" />
+        </div>
+        <div class="form-group">
+          <label for="seasonOverride">Stagione IATA (Calcolata in automatico)</label>
+          <input type="text" id="seasonOverride" class="mono" maxlength="3" placeholder="es. W26 o S27" />
+        </div>
+      </div>
+
+      <!-- Barra di importazione: permette di incollare una riga K/N/D ricevuta via mail -->
+      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1;">
+        <label for="rawImportLine">Incolla una riga esistente del coordinatore per pre-compilare i campi (es. da risposta K):</label>
+        <div style="display: flex; gap: 8px; margin-top: 4px;">
+          <input
+            type="text"
+            id="rawImportLine"
+            class="mono"
+            placeholder="Es: KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ"
+          />
+          <button type="button" class="btn btn-secondary" onclick="importCoordinatorLine()">Importa Riga</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: DATI DEL VOLO (1 BLOCCO PER NEW/CANCEL, 2 BLOCCHI AFFIANCATI PER SCR) -->
+    <div id="legs-wrapper" class="legs-wrapper">
+      <!-- BLOCCO A: Slot principale (N / D) oppure Vecchio Slot (C) in modalità SCR -->
+      <section class="card leg-box-old" id="card-current">
+        <h2 class="card-title">
+          <span id="title-current">3. Dati Nuovo Slot (Riga N)</span>
+        </h2>
+        <div id="form-current"></div>
+      </section>
+
+      <!-- BLOCCO B: Nuovo Slot Modificato (R), visibile solo in modalità SCR -->
+      <section class="card leg-box-new hidden" id="card-revised">
+        <h2 class="card-title">
+          <span>3B. Dati Nuovo Slot Modificato (Riga R)</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetRevisedFromCurrent()">
+            Copia da Vecchio Slot
+          </button>
+        </h2>
+        <div id="form-revised"></div>
+      </section>
+    </div>
+
+    <!-- STEP 4: NOTE SUPPLEMENTARI (SI) E CHIUSURA (GI) -->
+    <section class="card">
+      <h2 class="card-title">4. Note Operative (SI) e Firma (GI)</h2>
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="siNotes">Supplementary Information (Prefisso SI automatico su ogni riga)</label>
+          <textarea id="siNotes" class="mono" rows="3" placeholder="IF NOT AVBL PLS OFFER NEAREST TIME"></textarea>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="appendPresetSI('IF NOT AVBL PLS OFFER NEAREST TIME')">+ Offri orario vicino</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="appendPresetSI('AIRCRAFT TYPE CHANGE ONLY')">+ Cambio aeromobile</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="appendPresetSI('FERRY FLIGHT')">+ Ferry Flight</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="giNotes">General Information (Riga finale obbligatoria GI)</label>
+          <input type="text" id="giNotes" class="mono" value="BRGDS" placeholder="BRGDS" />
+          <small style="color: var(--text-muted); margin-top: 6px;">
+            Nota: i sistemi automatici dei coordinatori richiedono che il messaggio termini sempre con una riga <strong>GI</strong>.
+          </small>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 5: ANTEPRIMA MESSAGGIO SCR GENERATO -->
+    <section class="card">
+      <h2 class="card-title">5. Messaggio SCR Pronto (Solo Testo / Plain Text)</h2>
+
+      <!-- Banner dinamico di controllo errori/avvisi IATA -->
+      <div id="validation-box" class="validation-banner validation-ok"></div>
+
+      <!-- Riquadro output copiabile -->
+      <pre id="scr-output" class="scr-output-box"></pre>
+
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary" id="btn-copy" onclick="copySCR()">
+          Copia Messaggio SCR
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="openMailClient()">
+          Apri nel Client Email
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. COSTANTI E STATO GLOBALE DELL'APPLICAZIONE
+       ========================================================================== */
+
+    // Abbreviazioni ufficiali dei mesi richieste dallo standard IATA SSIM (sempre in inglese)
+    const IATA_MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const DAY_LABELS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+
+    // Crea un oggetto dati predefinito per un movimento (usato sia per 'current' sia per 'revised')
+    function createDefaultLeg() {
+      const todayISO = new Date().toISOString().slice(0, 10);
+      return {
+        movementType: "TURNAROUND", // Valori: "TURNAROUND" | "ARR_ONLY" | "DEP_ONLY"
+        arrFlight: "AZ123",
+        depFlight: "AZ124",
+        startDate: todayISO,
+        endDate: todayISO,
+        days: [true, true, true, true, true, false, false], // Lun-Ven attivi (1234500)
+        seats: "180",
+        aircraft: "320",
+        origin: "MXP",
+        arrTime: "0800",
+        arrService: "J",
+        depTime: "0850",
+        overnight: false, // Se true aggiunge '1' dopo l'orario di partenza (es. 06301MXP)
+        destination: "MXP",
+        depService: "J"
+      };
+    }
+
+    // Stato centrale dell'applicazione
+    const appState = {
+      mode: "NEW", // "NEW" (N) | "SCR" (C+R) | "CANCEL" (D)
+      current: createDefaultLeg(),
+      revised: createDefaultLeg(),
+      // Tiene traccia dei campi modificati manualmente dall'utente nella riga R:
+      // finché un campo non è in questo Set, viene sincronizzato in automatico con 'current'
+      revisedTouchedFields: new Set()
+    };
+
+    /* ==========================================================================
+       2. GENERAZIONE DINAMICA DEI FORM HTML (RIUTILIZZABILE PER C E R)
+       Costruisce i controlli per 'current' e 'revised' evitando duplicazione di codice.
+       ========================================================================== */
+    function renderLegForm(prefix) {
+      const leg = appState[prefix];
+      const container = document.getElementById(`form-${prefix}`);
+
+      container.innerHTML = `
+        <!-- Tipo di operazione sullo scalo -->
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="${prefix}-movementType">Tipo Movimento</label>
+          <select id="${prefix}-movementType" onchange="onLegFieldChange('${prefix}', 'movementType', this.value)">
+            <option value="TURNAROUND" ${leg.movementType === "TURNAROUND" ? "selected" : ""}>Turnaround (Arrivo + Partenza collegati)</option>
+            <option value="ARR_ONLY" ${leg.movementType === "ARR_ONLY" ? "selected" : ""}>Solo Arrivo (Arrival Only)</option>
+            <option value="DEP_ONLY" ${leg.movementType === "DEP_ONLY" ? "selected" : ""}>Solo Partenza (Departure Only)</option>
+          </select>
+        </div>
+
+        <!-- Numeri di volo -->
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="form-group" id="${prefix}-wrap-arrFlight">
+            <label for="${prefix}-arrFlight">Numero Volo Arrivo</label>
+            <input type="text" id="${prefix}-arrFlight" class="mono" value="${leg.arrFlight}"
+              placeholder="es. AZ123" oninput="onLegFieldChange('${prefix}', 'arrFlight', this.value)" />
+          </div>
+          <div class="form-group" id="${prefix}-wrap-depFlight">
+            <label for="${prefix}-depFlight">Numero Volo Partenza</label>
+            <input type="text" id="${prefix}-depFlight" class="mono" value="${leg.depFlight}"
+              placeholder="es. AZ124" oninput="onLegFieldChange('${prefix}', 'depFlight', this.value)" />
+          </div>
+        </div>
+
+        <!-- Periodo operativo (Data inizio e Data fine) -->
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="form-group">
+            <label for="${prefix}-startDate">Data Inizio (UTC)</label>
+            <input type="date" id="${prefix}-startDate" value="${leg.startDate}"
+              onchange="onLegFieldChange('${prefix}', 'startDate', this.value)" />
+          </div>
+          <div class="form-group">
+            <label for="${prefix}-endDate">
+              Data Fine (UTC)
+              <a href="#" style="float:right; font-size:0.72rem; color:var(--primary);"
+                 onclick="event.preventDefault(); setSingleDay('${prefix}')">Singolo giorno</a>
+            </label>
+            <input type="date" id="${prefix}-endDate" value="${leg.endDate}"
+              onchange="onLegFieldChange('${prefix}', 'endDate', this.value)" />
+          </div>
+        </div>
+
+        <!-- Maschera giorni della settimana (1=Lun ... 7=Dom) -->
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label>Giorni Operativi (1=Lun ... 7=Dom)</label>
+          <div class="days-bar" id="${prefix}-days-bar">
+            ${DAY_LABELS.map((label, idx) => `
+              <label class="day-pill ${leg.days[idx] ? "checked" : ""}" id="${prefix}-day-pill-${idx}">
+                <input type="checkbox" ${leg.days[idx] ? "checked" : ""}
+                  onchange="onDayToggle('${prefix}', ${idx}, this.checked)" />
+                ${idx + 1}
+              </label>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- Capacità posti e codice aeromobile IATA a 3 caratteri -->
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="form-group">
+            <label for="${prefix}-seats">Posti (3 cifre, es. 180 o 009)</label>
+            <input type="text" id="${prefix}-seats" class="mono" maxlength="3" value="${leg.seats}"
+              placeholder="180" oninput="onLegFieldChange('${prefix}', 'seats', this.value)" />
+          </div>
+          <div class="form-group">
+            <label for="${prefix}-aircraft">Aeromobile IATA (3 char)</label>
+            <input type="text" id="${prefix}-aircraft" class="mono" maxlength="3" value="${leg.aircraft}"
+              placeholder="320" oninput="onLegFieldChange('${prefix}', 'aircraft', this.value)" />
+          </div>
+        </div>
+
+        <!-- Sezione Arrivo (Origine + Orario UTC + Service Type) -->
+        <div class="grid-3" id="${prefix}-wrap-arrBlock" style="margin-bottom: 12px;">
+          <div class="form-group">
+            <label for="${prefix}-origin">Provenienza (IATA)</label>
+            <input type="text" id="${prefix}-origin" class="mono" maxlength="3" value="${leg.origin}"
+              placeholder="MXP" oninput="onLegFieldChange('${prefix}', 'origin', this.value)" />
+          </div>
+          <div class="form-group">
+            <label for="${prefix}-arrTime">Ora Arrivo UTC (HHMM)</label>
+            <input type="text" id="${prefix}-arrTime" class="mono" maxlength="4" value="${leg.arrTime}"
+              placeholder="0800" oninput="onLegFieldChange('${prefix}', 'arrTime', this.value)" />
+          </div>
+          <div class="form-group">
+            <label for="${prefix}-arrService">Service Type Arr.</label>
+            <select id="${prefix}-arrService" onchange="onLegFieldChange('${prefix}', 'arrService', this.value)">
+              <option value="J" ${leg.arrService === "J" ? "selected" : ""}>J - Linea Pax</option>
+              <option value="C" ${leg.arrService === "C" ? "selected" : ""}>C - Charter Pax</option>
+              <option value="F" ${leg.arrService === "F" ? "selected" : ""}>F - Cargo</option>
+              <option value="P" ${leg.arrService === "P" ? "selected" : ""}>P - Ferry / Posiz.</option>
+              <option value="D" ${leg.arrService === "D" ? "selected" : ""}>D - Aviaz. Generale</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Sezione Partenza (Orario UTC + Destinazione + Service Type + Overnight) -->
+        <div id="${prefix}-wrap-depBlock">
+          <div class="grid-3" style="margin-bottom: 8px;">
+            <div class="form-group">
+              <label for="${prefix}-depTime">Ora Partenza UTC (HHMM)</label>
+              <input type="text" id="${prefix}-depTime" class="mono" maxlength="4" value="${leg.depTime}"
+                placeholder="0850" oninput="onLegFieldChange('${prefix}', 'depTime', this.value)" />
+            </div>
+            <div class="form-group">
+              <label for="${prefix}-destination">Destinazione (IATA)</label>
+              <input type="text" id="${prefix}-destination" class="mono" maxlength="3" value="${leg.destination}"
+                placeholder="MXP" oninput="onLegFieldChange('${prefix}', 'destination', this.value)" />
+            </div>
+            <div class="form-group">
+              <label for="${prefix}-depService">Service Type Part.</label>
+              <select id="${prefix}-depService" onchange="onLegFieldChange('${prefix}', 'depService', this.value)">
+                <option value="J" ${leg.depService === "J" ? "selected" : ""}>J - Linea Pax</option>
+                <option value="C" ${leg.depService === "C" ? "selected" : ""}>C - Charter Pax</option>
+                <option value="F" ${leg.depService === "F" ? "selected" : ""}>F - Cargo</option>
+                <option value="P" ${leg.depService === "P" ? "selected" : ""}>P - Ferry / Posiz.</option>
+                <option value="D" ${leg.depService === "D" ? "selected" : ""}>D - Aviaz. Generale</option>
+              </select>
+            </div>
+          </div>
+
+          <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-transform: none;">
+            <input type="checkbox" id="${prefix}-overnight" ${leg.overnight ? "checked" : ""}
+              onchange="onLegFieldChange('${prefix}', 'overnight', this.checked)" />
+            <span>Sosta notturna / Overnight (partenza il giorno successivo → aggiunge <strong>1</strong> dopo l'orario)</span>
+          </label>
+        </div>
+      `;
+
+      // Mostra/nasconde i campi in base al tipo di movimento (Turnaround / Solo Arrivo / Solo Partenza)
+      updateMovementVisibility(prefix);
+    }
+
+    // Mostra solo i campi pertinenti al tipo di movimento scelto
+    function updateMovementVisibility(prefix) {
+      const type = appState[prefix].movementType;
+      const showArr = type === "TURNAROUND" || type === "ARR_ONLY";
+      const showDep = type === "TURNAROUND" || type === "DEP_ONLY";
+
+      document.getElementById(`${prefix}-wrap-arrFlight`).classList.toggle("hidden", !showArr);
+      document.getElementById(`${prefix}-wrap-arrBlock`).classList.toggle("hidden", !showArr);
+      document.getElementById(`${prefix}-wrap-depFlight`).classList.toggle("hidden", !showDep);
+      document.getElementById(`${prefix}-wrap-depBlock`).classList.toggle("hidden", !showDep);
+    }
+
+    /* ==========================================================================
+       3. GESTIONE CAMBIO MODALITÀ (NEW / SCR / CANCEL) E SINCRONIZZAZIONE C -> R
+       ========================================================================== */
+    function setMode(newMode) {
+      appState.mode = newMode;
+
+      // Aggiorna lo stile attivo sui 3 pulsanti principali
+      document.querySelectorAll(".mode-btn").forEach((btn) => {
+        btn.className = "mode-btn";
+        if (btn.dataset.mode === newMode) {
+          btn.classList.add(`active-${newMode}`);
+        }
+      });
+
+      const wrapper = document.getElementById("legs-wrapper");
+      const cardRevised = document.getElementById("card-revised");
+      const titleCurrent = document.getElementById("title-current");
+
+      if (newMode === "SCR") {
+        // Modalità modifica: mostra entrambe le colonne (Vecchio Slot C + Nuovo Slot R)
+        wrapper.classList.add("dual-mode");
+        cardRevised.classList.remove("hidden");
+        titleCurrent.textContent = "3A. Dati Vecchio Slot (Riga C – come risulta al coordinatore)";
+      } else {
+        // Modalità NEW o CANCEL: mostra una sola colonna
+        wrapper.classList.remove("dual-mode");
+        cardRevised.classList.add("hidden");
+        titleCurrent.textContent =
+          newMode === "NEW"
+            ? "3. Dati Nuovo Slot (Riga N)"
+            : "3. Dati Slot da Cancellare (Riga D – identici al coordinatore)";
+      }
+
+      highlightDifferences();
+      updateSCRPreview();
+    }
+
+    // Gestisce qualsiasi modifica a un input di 'current' o 'revised'
+    function onLegFieldChange(prefix, field, value) {
+      appState[prefix][field] = value;
+
+      if (prefix === "current") {
+        // Se l'utente sta compilando il vecchio slot (C), specchiamo il dato sul nuovo slot (R)
+        // finché l'operatore non ha modificato manualmente quel campo su R.
+        if (!appState.revisedTouchedFields.has(field)) {
+          appState.revised[field] = value;
+          syncInputDOM("revised", field, value);
+        }
+      } else if (prefix === "revised") {
+        // Segna il campo come modificato manualmente su R
+        appState.revisedTouchedFields.add(field);
+      }
+
+      if (field === "movementType") {
+        updateMovementVisibility("current");
+        updateMovementVisibility("revised");
+      }
+
+      highlightDifferences();
+      updateSCRPreview();
+    }
+
+    // Gestisce il click sulle caselle dei giorni della settimana (1..7)
+    function onDayToggle(prefix, dayIndex, isChecked) {
+      appState[prefix].days[dayIndex] = isChecked;
+      document.getElementById(`${prefix}-day-pill-${dayIndex}`).classList.toggle("checked", isChecked);
+
+      if (prefix === "current" && !appState.revisedTouchedFields.has("days")) {
+        appState.revised.days = [...appState.current.days];
+        appState.revised.days.forEach((val, idx) => {
+          const pill = document.getElementById(`revised-day-pill-${idx}`);
+          pill.classList.toggle("checked", val);
+          pill.querySelector("input").checked = val;
+        });
+      } else if (prefix === "revised") {
+        appState.revisedTouchedFields.add("days");
+      }
+
+      highlightDifferences();
+      updateSCRPreview();
+    }
+
+    // Imposta Data Fine = Data Inizio e seleziona automaticamente il giorno della settimana corretto
+    function setSingleDay(prefix) {
+      const startVal = appState[prefix].startDate;
+      if (!startVal) return;
+
+      onLegFieldChange(prefix, "endDate", startVal);
+      syncInputDOM(prefix, "endDate", startVal);
+
+      // Calcola il giorno della settimana UTC (0=Dom -> 6, 1=Lun -> 0, ecc.)
+      const d = new Date(`${startVal}T00:00:00Z`);
+      const iataDayIdx = (d.getUTCDay() + 6) % 7;
+      appState[prefix].days = appState[prefix].days.map((_, idx) => idx === iataDayIdx);
+      renderLegForm(prefix);
+      highlightDifferences();
+      updateSCRPreview();
+    }
+
+    // Riallinea forzatamente il blocco R ai dati del blocco C
+    function resetRevisedFromCurrent() {
+      appState.revised = JSON.parse(JSON.stringify(appState.current));
+      appState.revisedTouchedFields.clear();
+      renderLegForm("revised");
+      highlightDifferences();
+      updateSCRPreview();
+    }
+
+    // Aggiorna il valore visualizzato nel DOM per un singolo campo
+    function syncInputDOM(prefix, field, value) {
+      const el = document.getElementById(`${prefix}-${field}`);
+      if (!el) return;
+      if (el.type === "checkbox") {
+        el.checked = Boolean(value);
+      } else {
+        el.value = value;
+      }
+    }
+
+    // Evidenzia in giallo i campi del Nuovo Slot (R) che differiscono dal Vecchio Slot (C)
+    function highlightDifferences() {
+      const fields = [
+        "movementType", "arrFlight", "depFlight", "startDate", "endDate",
+        "seats", "aircraft", "origin", "arrTime", "arrService",
+        "depTime", "destination", "depService"
+      ];
+
+      fields.forEach((field) => {
+        const revEl = document.getElementById(`revised-${field}`);
+        if (!revEl) return;
+        const isDiff =
+          appState.mode === "SCR" &&
+          String(appState.current[field]).toUpperCase() !== String(appState.revised[field]).toUpperCase();
+        revEl.classList.toggle("field-modified", isDiff);
+      });
+    }
+
+    /* ==========================================================================
+       4. FUNZIONI DI FORMATTAZIONE E CALCOLO IATA SSIM
+       ========================================================================== */
+
+    // Converte una data ISO "YYYY-MM-DD" nel formato IATA "DDMMM" (es. "2026-12-14" -> "14DEC")
+    function formatDDMMM(isoDateStr) {
+      if (!isoDateStr) return "00XXX";
+      const d = new Date(`${isoDateStr}T00:00:00Z`);
+      if (isNaN(d.getTime())) return "00XXX";
+      const day = String(d.getUTCDate()).padStart(2, "0");
+      const month = IATA_MONTHS[d.getUTCMonth()];
+      return `${day}${month}`;
+    }
+
+    // Calcola la stagione IATA (Sxx o Wxx) secondo le regole del cambio ora solare/legale:
+    // - Summer (S): dall'ultima domenica di marzo al sabato prima dell'ultima domenica di ottobre
+    // - Winter (W): dall'ultima domenica di ottobre al sabato prima dell'ultima domenica di marzo
+    function computeIataSeason(isoDateStr) {
+      const d = new Date(`${isoDateStr}T00:00:00Z`);
+      if (isNaN(d.getTime())) return "W26";
+      const year = d.getUTCFullYear();
+
+      // Trova l'ultima domenica di marzo
+      const mar31 = new Date(Date.UTC(year, 2, 31));
+      const lastSunMar = new Date(Date.UTC(year, 2, 31 - mar31.getUTCDay()));
+
+      // Trova l'ultima domenica di ottobre
+      const oct31 = new Date(Date.UTC(year, 9, 31));
+      const lastSunOct = new Date(Date.UTC(year, 9, 31 - oct31.getUTCDay()));
+
+      if (d >= lastSunMar && d < lastSunOct) {
+        return `S${String(year).slice(-2)}`;
+      } else if (d >= lastSunOct) {
+        return `W${String(year).slice(-2)}`;
+      } else {
+        // Gennaio, febbraio e marzo prima del cambio appartengono alla Winter dell'anno precedente
+        return `W${String(year - 1).slice(-2)}`;
+      }
+    }
+
+    // Rimuove accenti e converte in ASCII maiuscolo puro (richiesto dai parser dei coordinatori)
+    function sanitizeAsciiUpper(text) {
+      return (text || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\x20-\x7E]/g, "")
+        .toUpperCase()
+        .trim();
+    }
+
+    // Costruisce una singola riga dati SCR (con prefisso N, D, C o R)
+    function buildScheduleLine(actionCode, leg) {
+      const arrFlt = sanitizeAsciiUpper(leg.arrFlight).replace(/\s+/g, "");
+      const depFlt = sanitizeAsciiUpper(leg.depFlight).replace(/\s+/g, "");
+
+      // 1. Regola dello spazio IATA sull'Action Code:
+      //    - Turnaround:   NXY123 XY124 (nessuno spazio tra N e arrivo)
+      //    - Solo arrivo:  NXY123       (nessuno spazio)
+      //    - Solo partenza: N XY124     (UNO spazio obbligatorio tra N e partenza)
+      let flightPart = "";
+      if (leg.movementType === "TURNAROUND") {
+        flightPart = `${actionCode}${arrFlt} ${depFlt}`;
+      } else if (leg.movementType === "ARR_ONLY") {
+        flightPart = `${actionCode}${arrFlt}`;
+      } else {
+        flightPart = `${actionCode} ${depFlt}`;
+      }
+
+      // 2. Periodo operativo (DDMMMDDMMM)
+      const periodPart = `${formatDDMMM(leg.startDate)}${formatDDMMM(leg.endDate)}`;
+
+      // 3. Frequenza settimanale a 7 cifre (es. "1234500")
+      const daysPart = leg.days.map((active, i) => (active ? String(i + 1) : "0")).join("");
+
+      // 4. Numero posti (3 cifre con zeri iniziali) + codice aeromobile (3 caratteri)
+      const cleanSeats = String(leg.seats || "0").replace(/\D/g, "").padStart(3, "0").slice(-3);
+      const cleanAc = sanitizeAsciiUpper(leg.aircraft).padEnd(3, "X").slice(0, 3);
+      const aircraftPart = `${cleanSeats}${cleanAc}`;
+
+      // 5. Rotta, orari UTC e Service Type
+      const orig = sanitizeAsciiUpper(leg.origin).slice(0, 3);
+      const dest = sanitizeAsciiUpper(leg.destination).slice(0, 3);
+      const arrT = String(leg.arrTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+      const depT = String(leg.depTime || "").replace(/\D/g, "").padStart(4, "0").slice(0, 4);
+      const overnightFlag = leg.overnight ? "1" : "";
+
+      if (leg.movementType === "TURNAROUND") {
+        const svc = sanitizeAsciiUpper(`${leg.arrService}${leg.depService}`);
+        return `${flightPart} ${periodPart} ${daysPart} ${aircraftPart} ${orig}${arrT} ${depT}${overnightFlag}${dest} ${svc}`;
+      } else if (leg.movementType === "ARR_ONLY") {
+        const svc = sanitizeAsciiUpper(leg.arrService);
+        return `${flightPart} ${periodPart} ${daysPart} ${aircraftPart} ${orig}${arrT} ${svc}`;
+      } else {
+        const svc = sanitizeAsciiUpper(leg.depService);
+        return `${flightPart} ${periodPart} ${daysPart} ${aircraftPart} ${depT}${overnightFlag}${dest} ${svc}`;
+      }
+    }
+
+    /* ==========================================================================
+       5. MOTORE DI GENERAZIONE E VALIDAZIONE DEL MESSAGGIO COMPLETO
+       ========================================================================== */
+    function updateSCRPreview() {
+      const airport = sanitizeAsciiUpper(document.getElementById("airport").value);
+      const senderEmail = document.getElementById("senderEmail").value.trim().toLowerCase();
+      const refLeg = appState.mode === "SCR" ? appState.revised : appState.current;
+
+      // Aggiorna la stagione IATA se l'utente non l'ha forzata manualmente
+      const seasonInput = document.getElementById("seasonOverride");
+      const autoSeason = computeIataSeason(refLeg.startDate);
+      if (!seasonInput.dataset.manual) {
+        seasonInput.value = autoSeason;
+      }
+      const season = sanitizeAsciiUpper(seasonInput.value) || autoSeason;
+
+      // Data odierna di invio del messaggio in UTC (formato DDMMM)
+      const todayISO = new Date().toISOString().slice(0, 10);
+      const creationDate = formatDDMMM(todayISO);
+
+      // Costruzione dell'intestazione (Header)
+      const lines = ["SCR"];
+      if (senderEmail) lines.push(`/${senderEmail}`);
+      lines.push(season);
+      lines.push(creationDate);
+      lines.push(airport || "XXX");
+
+      // Costruzione delle righe dati in base all'operazione selezionata
+      if (appState.mode === "NEW") {
+        lines.push(buildScheduleLine("N", appState.current));
+      } else if (appState.mode === "CANCEL") {
+        lines.push(buildScheduleLine("D", appState.current));
+      } else if (appState.mode === "SCR") {
+        lines.push(buildScheduleLine("C", appState.current));
+        lines.push(buildScheduleLine("R", appState.revised));
+      }
+
+      // Aggiunta eventuali note SI (ogni riga riceve automaticamente il prefisso "SI ")
+      const rawSI = document.getElementById("siNotes").value;
+      if (rawSI.trim()) {
+        rawSI.split(/\r?\n/).forEach((row) => {
+          const cleanRow = sanitizeAsciiUpper(row);
+          if (cleanRow) {
+            lines.push(cleanRow.startsWith("SI ") ? cleanRow : `SI ${cleanRow}`);
+          }
+        });
+      }
+
+      // Chiusura obbligatoria GI
+      const rawGI = sanitizeAsciiUpper(document.getElementById("giNotes").value) || "BRGDS";
+      lines.push(rawGI.startsWith("GI ") ? rawGI : `GI ${rawGI}`);
+
+      // Stampa il messaggio finale nel riquadro nero
+      document.getElementById("scr-output").textContent = lines.join("\n");
+
+      // Esegue i controlli di coerenza IATA
+      runValidations(airport);
+    }
+
+    // Controlla eventuali errori comuni prima dell'invio al coordinatore
+    function runValidations(airport) {
+      const warnings = [];
+      if (airport.length !== 3) {
+        warnings.push("Il codice aeroporto coordinato deve avere esattamente 3 lettere IATA (es. FCO).");
+      }
+
+      const legsToCheck =
+        appState.mode === "SCR"
+          ? [
+              { label: "Vecchio Slot (C)", data: appState.current },
+              { label: "Nuovo Slot (R)", data: appState.revised }
+            ]
+          : [{ label: "Slot", data: appState.current }];
+
+      legsToCheck.forEach(({ label, data }) => {
+        if (!data.days.some(Boolean)) {
+          warnings.push(`${label}: seleziona almeno un giorno operativo (1-7).`);
+        }
+        if (data.startDate > data.endDate) {
+          warnings.push(`${label}: la Data Inizio è successiva alla Data Fine.`);
+        }
+        // Verifica orari UTC validi (0000 - 2359)
+        const timeRegex = /^([01]\d|2[0-3])[0-5]\d$/;
+        if (data.movementType !== "DEP_ONLY" && !timeRegex.test(data.arrTime)) {
+          warnings.push(`${label}: orario di arrivo UTC non valido (usa formato HHMM, es. 0800).`);
+        }
+        if (data.movementType !== "ARR_ONLY" && !timeRegex.test(data.depTime)) {
+          warnings.push(`${label}: orario di partenza UTC non valido (usa formato HHMM, es. 0850).`);
+        }
+        // Controllo turnaround stesso giorno con partenza prima dell'arrivo senza flag overnight
+        if (
+          data.movementType === "TURNAROUND" &&
+          !data.overnight &&
+          timeRegex.test(data.arrTime) &&
+          timeRegex.test(data.depTime) &&
+          data.depTime < data.arrTime
+        ) {
+          warnings.push(
+            `${label}: l'orario di partenza (${data.depTime}) è precedente all'arrivo (${data.arrTime}). Se il volo riparte il giorno dopo, spunta "Overnight".`
+          );
+        }
+      });
+
+      // In modalità SCR controlla che la riga C e la riga R non siano identiche
+      if (appState.mode === "SCR") {
+        const lineC = buildScheduleLine("C", appState.current).slice(1);
+        const lineR = buildScheduleLine("R", appState.revised).slice(1);
+        if (lineC === lineR) {
+          warnings.push("Modalità SCR attiva, ma Vecchio Slot (C) e Nuovo Slot (R) sono identici: modifica almeno un campo nel blocco 3B.");
+        }
+      }
+
+      const box = document.getElementById("validation-box");
+      if (warnings.length === 0) {
+        box.className = "validation-banner validation-ok";
+        box.innerHTML = "<strong>Sintassi IATA SSIM valida:</strong> il messaggio rispetta spaziature, codici azione e formati UTC.";
+      } else {
+        box.className = "validation-banner validation-warn";
+        box.innerHTML = `<strong>Attenzione – verifica questi punti prima di inviare:</strong><ul>${warnings
+          .map((w) => `<li>${w}</li>`)
+          .join("")}</ul>`;
+      }
+    }
+
+    /* ==========================================================================
+       6. PARSER INVERSO: IMPORTA UNA RIGA ESISTENTE DEL COORDINATORE
+       Converte una riga testuale (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ)
+       nei campi del modulo, riducendo a zero gli errori di trascrizione per SCR e CANCEL.
+       ========================================================================== */
+    function parseDDMMMToISO(ddmmm) {
+      const day = ddmmm.slice(0, 2);
+      const monStr = ddmmm.slice(2, 5).toUpperCase();
+      const monIdx = IATA_MONTHS.indexOf(monStr);
+      if (monIdx === -1) return new Date().toISOString().slice(0, 10);
+
+      const now = new Date();
+      let year = now.getUTCFullYear();
+      // Se il mese importato è molto indietro rispetto al mese corrente, assume l'anno successivo
+      if (monIdx < now.getUTCMonth() - 6) year += 1;
+
+      const monthNum = String(monIdx + 1).padStart(2, "0");
+      return `${year}-${monthNum}-${day}`;
+    }
+
+    function importCoordinatorLine() {
+      const raw = sanitizeAsciiUpper(document.getElementById("rawImportLine").value);
+      if (!raw) return;
+
+      // Pattern 1: Turnaround (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ)
+      const rxTurnaround =
+        /^([A-Z])\s*([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})(\d{2}[A-Z]{3})\s+([0-7]{7})\s+(\d{3})([A-Z0-9]{3})\s+([A-Z]{3})(\d{4})\s+(\d{4})(1?)([A-Z]{3})\s+([A-Z]{2})$/;
+
+      // Pattern 2: Solo Arrivo (es. KAZ123 15DEC20DEC 1234500 180320 MXP0800 J)
+      const rxArrOnly =
+        /^([A-Z])\s*([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})(\d{2}[A-Z]{3})\s+([0-7]{7})\s+(\d{3})([A-Z0-9]{3})\s+([A-Z]{3})(\d{4})\s+([A-Z])$/;
+
+      // Pattern 3: Solo Partenza (es. K AZ124 15DEC20DEC 1234500 180320 0850MXP J)
+      const rxDepOnly =
+        /^([A-Z])\s+([A-Z0-9]{2,3}\d{1,4}[A-Z]?)\s+(\d{2}[A-Z]{3})(\d{2}[A-Z]{3})\s+([0-7]{7})\s+(\d{3})([A-Z0-9]{3})\s+(\d{4})(1?)([A-Z]{3})\s+([A-Z])$/;
+
+      const parsed = createDefaultLeg();
+      let matched = false;
+
+      if (rxTurnaround.test(raw)) {
+        const m = raw.match(rxTurnaround);
+        parsed.movementType = "TURNAROUND";
+        parsed.arrFlight = m[2];
+        parsed.depFlight = m[3];
+        parsed.startDate = parseDDMMMToISO(m[4]);
+        parsed.endDate = parseDDMMMToISO(m[5]);
+        parsed.days = m[6].split("").map((ch) => ch !== "0");
+        parsed.seats = m[7];
+        parsed.aircraft = m[8];
+        parsed.origin = m[9];
+        parsed.arrTime = m[10];
+        parsed.depTime = m[11];
+        parsed.overnight = m[12] === "1";
+        parsed.destination = m[13];
+        parsed.arrService = m[14][0];
+        parsed.depService = m[14][1];
+        matched = true;
+      } else if (rxArrOnly.test(raw)) {
+        const m = raw.match(rxArrOnly);
+        parsed.movementType = "ARR_ONLY";
+        parsed.arrFlight = m[2];
+        parsed.startDate = parseDDMMMToISO(m[3]);
+        parsed.endDate = parseDDMMMToISO(m[4]);
+        parsed.days = m[5].split("").map((ch) => ch !== "0");
+        parsed.seats = m[6];
+        parsed.aircraft = m[7];
+        parsed.origin = m[8];
+        parsed.arrTime = m[9];
+        parsed.arrService = m[10];
+        matched = true;
+      } else if (rxDepOnly.test(raw)) {
+        const m = raw.match(rxDepOnly);
+        parsed.movementType = "DEP_ONLY";
+        parsed.depFlight = m[2];
+        parsed.startDate = parseDDMMMToISO(m[3]);
+        parsed.endDate = parseDDMMMToISO(m[4]);
+        parsed.days = m[5].split("").map((ch) => ch !== "0");
+        parsed.seats = m[6];
+        parsed.aircraft = m[7];
+        parsed.depTime = m[8];
+        parsed.overnight = m[9] === "1";
+        parsed.destination = m[10];
+        parsed.depService = m[11];
+        matched = true;
+      }
+
+      if (!matched) {
+        alert("Formato riga non riconosciuto. Verifica che la riga segua lo standard IATA SCR (es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ).");
+        return;
+      }
+
+      // Popola sia 'current' sia 'revised' e ri-renderizza i moduli
+      appState.current = JSON.parse(JSON.stringify(parsed));
+      appState.revised = JSON.parse(JSON.stringify(parsed));
+      appState.revisedTouchedFields.clear();
+
+      renderLegForm("current");
+      renderLegForm("revised");
+      highlightDifferences();
+      updateSCRPreview();
+    }
+
+    /* ==========================================================================
+       7. UTILITÀ: PRESET NOTE, COPIA NEGLI APPUNTI, CLIENT EMAIL E OROLOGIO UTC
+       ========================================================================== */
+    function appendPresetSI(text) {
+      const area = document.getElementById("siNotes");
+      const currentVal = area.value.trim();
+      area.value = currentVal ? `${currentVal}\n${text}` : text;
+      updateSCRPreview();
+    }
+
+    async function copySCR() {
+      const output = document.getElementById("scr-output").textContent;
+      try {
+        await navigator.clipboard.writeText(output);
+        const btn = document.getElementById("btn-copy");
+        const oldText = btn.textContent;
+        btn.textContent = "Copiato negli appunti!";
+        setTimeout(() => (btn.textContent = oldText), 1800);
+      } catch (err) {
+        alert("Impossibile copiare automaticamente: seleziona e copia manualmente il testo dal riquadro nero.");
+      }
+    }
+
+    function openMailClient() {
+      const airport = sanitizeAsciiUpper(document.getElementById("airport").value) || "XXX";
+      const season = sanitizeAsciiUpper(document.getElementById("seasonOverride").value) || "W26";
+      const body = encodeURIComponent(document.getElementById("scr-output").textContent);
+      const subject = encodeURIComponent(`SCR ${airport} ${season}`);
+      window.location.href = `mailto:?subject=${subject}&body=${body}`;
+    }
+
+    // Aggiorna l'orologio UTC in tempo reale nell'header per evitare errori di fuso orario
+    function updateUtcClock() {
+      const now = new Date();
+      const hh = String(now.getUTCHours()).padStart(2, "0");
+      const mm = String(now.getUTCMinutes()).padStart(2, "0");
+      const ss = String(now.getUTCSeconds()).padStart(2, "0");
+      document.getElementById("live-utc-clock").textContent = `ORA ATTUALE: ${hh}:${mm}:${ss} UTC`;
+    }
+
+    /* ==========================================================================
+       8. INIZIALIZZAZIONE ALL'AVVIO DELLA PAGINA
+       ========================================================================== */
+    document.addEventListener("DOMContentLoaded", () => {
+      renderLegForm("current");
+      renderLegForm("revised");
+
+      // Collega i listener agli input di intestazione e note
+      document.getElementById("airport").addEventListener("input", updateSCRPreview);
+      document.getElementById("senderEmail").addEventListener("input", updateSCRPreview);
+      document.getElementById("siNotes").addEventListener("input", updateSCRPreview);
+      document.getElementById("giNotes").addEventListener("input", updateSCRPreview);
+
+      // Se l'utente digita manualmente una stagione IATA, disabilita il sovrascrivi automatico
+      document.getElementById("seasonOverride").addEventListener("input", (e) => {
+        e.target.dataset.manual = e.target.value.trim() ? "true" : "";
+        updateSCRPreview();
+      });
+
+      updateUtcClock();
+      setInterval(updateUtcClock, 1000);
+      updateSCRPreview();
+    });
+  </script>
+</body>
+</html>
