@@ -3,1189 +3,412 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IATA SCR Slot Generator — OCC Dispatch Tool</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-        },
-      },
-    };
-  </script>
+  <title>SCR Slot Generator – IATA SSIM Ch. 6</title>
+
   <style>
+    /* ==========================================================================
+       1. VARIABILI CSS E TEMA VISIVO
+       Definiamo colori, bordi e font in un unico punto per mantenere coerenza
+       e facilitare eventuali personalizzazioni future (es. colori compagnia).
+       ========================================================================== */
+    :root {
+      --bg-body: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border-color: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --primary: #0284c7;        /* Blu operativo aviazione */
+      --primary-hover: #0369a1;
+      --primary-light: #e0f2fe;
+      --danger: #dc2626;         /* Rosso per CANCEL (D) ed errori */
+      --danger-light: #fee2e2;
+      --warning: #d97706;        /* Ambra per modifiche (R) e avvisi */
+      --warning-light: #fef3c7;
+      --success: #16a34a;        /* Verde per validazione OK */
+      --success-light: #dcfce7;
+      --radius: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      background-color: #f1f5f9;
-      color: #0f172a;
+      margin: 0;
+      padding: 20px;
+      font-family: var(--font-sans);
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.45;
     }
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
+
+    /* Contenitore principale centrato */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
     }
-    /* Evidenziazione campi modificati nel blocco R rispetto a C */
-    .field-modified {
-      border-color: #f59e0b !important;
-      background-color: #fffbeb !important;
-      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+
+    /* Intestazione pagina */
+    header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 20px 24px;
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
     }
-    /* Custom scrollbar per terminale SCR */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: 0.3px;
     }
-    ::-webkit-scrollbar-track {
+
+    header p {
+      margin: 4px 0 0 0;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+
+    .badge-utc {
       background: #1e293b;
-      border-radius: 6px;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
     }
-    ::-webkit-scrollbar-thumb {
-      background: #475569;
-      border-radius: 6px;
+
+    /* Schede (Card) per dividere le sezioni operative */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #64748b;
+
+    .card-title {
+      margin: 0 0 14px 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+    }
+
+    /* ==========================================================================
+       2. SELETTORE "WHAT TO DO?" (NEW / SCR / CANCEL)
+       ========================================================================== */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .mode-btn {
+      border: 2px solid var(--border-color);
+      background: var(--bg-subtle);
+      border-radius: var(--radius);
+      padding: 14px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .mode-btn strong {
+      display: block;
+      font-size: 1.05rem;
+      margin-bottom: 4px;
+    }
+
+    .mode-btn span {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Stati attivi differenziati per colore operativo */
+    .mode-btn.active-NEW {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .mode-btn.active-SCR {
+      border-color: var(--warning);
+      background: var(--warning-light);
+    }
+
+    .mode-btn.active-CANCEL {
+      border-color: var(--danger);
+      background: var(--danger-light);
+    }
+
+    /* ==========================================================================
+       3. GRIGLIE FORM E INPUT
+       ========================================================================== */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    /* Layout affiancato per Old Slot (C) e New Slot (R) in modalità SCR */
+    .legs-wrapper {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    .legs-wrapper.dual-mode {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .leg-box-old {
+      border-top: 4px solid #64748b;
+    }
+
+    .leg-box-new {
+      border-top: 4px solid var(--warning);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-family: var(--font-sans);
+      background: #ffffff;
+      color: var(--text-main);
+    }
+
+    input.mono,
+    textarea.mono {
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+
+    /* Evidenziazione gialla per i campi modificati nella riga R rispetto alla C */
+    .field-modified {
+      background-color: #fef9c3 !important;
+      border-color: #eab308 !important;
+      font-weight: 600;
+    }
+
+    /* Selettore giorni della settimana (1=Lun ... 7=Dom) */
+    .days-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .day-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 34px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      background: var(--bg-subtle);
+    }
+
+    .day-pill input {
+      display: none;
+    }
+
+    .day-pill.checked {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    /* Pulsanti azione */
+    .btn {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      background: #cbd5e1;
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+    }
+
+    /* ==========================================================================
+       4. BOX OUTPUT MESSAGGIO SCR E AVVISI DI VALIDAZIONE
+       ========================================================================== */
+    .scr-output-box {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      line-height: 1.55;
+      padding: 16px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin: 10px 0;
+      border: 1px solid #334155;
+    }
+
+    .validation-banner {
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+
+    .validation-ok {
+      background: var(--success-light);
+      color: #14532d;
+      border: 1px solid #86efac;
+    }
+
+    .validation-warn {
+      background: var(--warning-light);
+      color: #78350f;
+      border: 1px solid #fcd34d;
+    }
+
+    .validation-warn ul {
+      margin: 4px 0 0 18px;
+      padding: 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Adattamento per schermi piccoli / tablet */
+    @media (max-width: 860px) {
+      .legs-wrapper.dual-mode,
+      .mode-grid,
+      .grid-4,
+      .grid-3,
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-sky-200 selection:text-sky-900">
-
-  <!-- TOP HEADER BAR -->
-  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-md sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="bg-sky-500/20 border border-sky-400/40 p-2 rounded-xl text-sky-400">
-          <!-- Plane / Radar Icon -->
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-          </svg>
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg font-bold tracking-tight">IATA SCR Generator</h1>
-            <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-slate-800 text-sky-400 border border-slate-700">SSIM Ch. 6</span>
-          </div>
-          <p class="text-xs text-slate-400">Slot Clearance Request / Change / Cancellation Builder (UTC)</p>
-        </div>
+<body>
+  <div class="container">
+    <!-- INTESTAZIONE APPLICAZIONE -->
+    <header>
+      <div>
+        <h1>Generatore Messaggi SCR Aeroportuali</h1>
+        <p>Standard IATA SSIM Capitolo 6 • Output ASCII puro pronto per coordinatori slot</p>
       </div>
+      <div class="badge-utc" id="live-utc-clock">UTC --:--</div>
+    </header>
 
-      <div class="flex items-center gap-3">
-        <div class="hidden sm:flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-mono">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span class="text-slate-400">UTC CLOCK:</span>
-          <span id="liveUtcClock" class="text-white font-semibold tabular-nums">--:--:--Z</span>
-        </div>
-        <button type="button" onclick="resetAllFields()" class="text-xs font-medium px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-          Reset Form
+    <!-- STEP 1: SCELTA OPERAZIONE ("WHAT TO DO?") -->
+    <section class="card">
+      <h2 class="card-title">1. What to do? (Tipo di richiesta)</h2>
+      <div class="mode-grid">
+        <button type="button" class="mode-btn active-NEW" data-mode="NEW" onclick="setMode('NEW')">
+          <strong>NEW → Codice [ N ]</strong>
+          <span>Richiedi un nuovo slot (Turnaround, Solo Arrivo o Solo Partenza).</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="SCR" onclick="setMode('SCR')">
+          <strong>SCR (Modify) → Codici [ C + R ]</strong>
+          <span>Modifica orari, date o aeromobile confrontando vecchio e nuovo slot.</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="CANCEL" onclick="setMode('CANCEL')">
+          <strong>CANCEL → Codice [ D ]</strong>
+          <span>Cancella uno slot esistente riportando i dati esatti del coordinatore.</span>
         </button>
       </div>
-    </div>
-  </header>
-
-  <!-- TOAST NOTIFICATION BANNER -->
-  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-200">
-    <div id="toastContent" class="flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-sm font-medium bg-slate-900 text-white border border-slate-700">
-      <span id="toastIcon"></span>
-      <span id="toastText"></span>
-    </div>
-  </div>
-
-  <!-- MAIN WORKSPACE -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-    <!-- LEFT COLUMN: CONFIGURATION & FLIGHT FORMS (7 cols on lg) -->
-    <div class="lg:col-span-7 space-y-5">
-
-      <!-- 1. WHAT TO DO? (ACTION SELECTOR) -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">1. What to do? (Tipo Operazione)</h2>
-          <span id="actionBadge" class="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Action Code: N
-          </span>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <!-- NEW -->
-          <button type="button" id="btnModeNEW" onclick="setOperationMode('NEW')"
-            class="mode-card text-left p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50/60 transition flex flex-col justify-between">
-            <div class="flex items-center justify-between w-full mb-1">
-              <span class="font-bold text-slate-900 text-base">NEW</span>
-              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white">N</span>
-            </div>
-            <p class="text-xs text-slate-600 leading-relaxed">Richiedi un nuovo slot aeroportuale</p>
-          </button>
-
-          <!-- SCR (MODIFY) -->
-          <button type="button" id="btnModeSCR" onclick="setOperationMode('SCR')"
-            class="mode-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 transition flex flex-col justify-between">
-            <div class="flex items-center justify-between w-full mb-1">
-              <span class="font-bold text-slate-900 text-base">SCR</span>
-              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500 text-white">C + R</span>
-            </div>
-            <p class="text-xs text-slate-600 leading-relaxed">Modifica orari, date o aeromobile</p>
-          </button>
-
-          <!-- CANCEL -->
-          <button type="button" id="btnModeCANCEL" onclick="setOperationMode('CANCEL')"
-            class="mode-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 transition flex flex-col justify-between">
-            <div class="flex items-center justify-between w-full mb-1">
-              <span class="font-bold text-slate-900 text-base">CANCEL</span>
-              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white">D</span>
-            </div>
-            <p class="text-xs text-slate-600 leading-relaxed">Annulla / cancella uno slot esistente</p>
-          </button>
-        </div>
-      </section>
-
-      <!-- 2. HEADER & MOVEMENT SETTINGS -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Header Messaggio & Tipo Movimento</h2>
-
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
-          <!-- Airport IATA -->
-          <div class="sm:col-span-3">
-            <label for="airportCode" class="block text-xs font-semibold text-slate-700 mb-1">Aeroporto (IATA) *</label>
-            <input type="text" id="airportCode" maxlength="3" value="FCO" placeholder="FCO"
-              oninput="this.value = sanitizeAscii(this.value).slice(0,3); updateAll()"
-              class="w-full font-mono uppercase text-sm font-bold px-3 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none" />
-          </div>
-
-          <!-- Sender Email -->
-          <div class="sm:col-span-5">
-            <label for="senderEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email Mittente (Header /)</label>
-            <input type="email" id="senderEmail" placeholder="ops@compagnia.com"
-              oninput="savePrefs(); updateAll()"
-              class="w-full font-mono text-sm px-3 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none" />
-          </div>
-
-          <!-- Season -->
-          <div class="sm:col-span-4">
-            <div class="flex items-center justify-between mb-1">
-              <label for="seasonInput" class="block text-xs font-semibold text-slate-700">Stagione IATA</label>
-              <label class="inline-flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer">
-                <input type="checkbox" id="autoSeasonChk" checked onchange="toggleAutoSeason()" class="rounded text-sky-600 focus:ring-0" />
-                Auto
-              </label>
-            </div>
-            <input type="text" id="seasonInput" maxlength="3" readonly
-              oninput="this.value = sanitizeAscii(this.value).slice(0,3); updateAll()"
-              class="w-full font-mono uppercase text-sm font-bold px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-700 focus:border-sky-500 outline-none" />
-          </div>
-        </div>
-
-        <!-- Movement Type Selector -->
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tipo di Movimento (Regola Spazi IATA)</label>
-          <div class="grid grid-cols-3 gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
-            <button type="button" id="movTURNAROUND" onclick="setMovementType('TURNAROUND')"
-              class="mov-btn py-2 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
-              Turnaround (Arr+Dep)
-            </button>
-            <button type="button" id="movARR_ONLY" onclick="setMovementType('ARR_ONLY')"
-              class="mov-btn py-2 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">
-              Solo Arrivo
-            </button>
-            <button type="button" id="movDEP_ONLY" onclick="setMovementType('DEP_ONLY')"
-              class="mov-btn py-2 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">
-              Solo Partenza
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. QUICK-PASTE COORDINATOR LINE PARSER -->
-      <section class="bg-slate-800 text-white rounded-2xl shadow-sm border border-slate-700 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Importa riga esistente (Opzionale)</span>
-          </div>
-          <span class="text-[11px] text-slate-400">Utile per compilare al volo vecchi dati in SCR o CANCEL</span>
-        </div>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input type="text" id="pasteLineInput"
-            placeholder="Es. KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ"
-            class="flex-1 font-mono text-xs bg-slate-900 text-slate-100 placeholder-slate-500 px-3 py-2.5 rounded-xl border border-slate-700 focus:border-sky-400 outline-none" />
-          <button type="button" onclick="parseCoordinatorLine()"
-            class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition shrink-0">
-            Importa / Parse
-          </button>
-        </div>
-      </section>
-
-      <!-- 4. FLIGHT DATA FORMS CONTAINER -->
-      <div id="flightFormsWrapper" class="space-y-5">
-        <!-- Rendered dynamically by JS for single mode (NEW/CANCEL) or dual mode (SCR: OLD C + NEW R) -->
-      </div>
-
-      <!-- 5. SUPPLEMENTARY & GENERAL INFO (SI / GI) -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">5. Note & Firma (SI / GI)</h2>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="appendSiPreset('IF NOT AVBL PLS OFFER NEAREST TIME')"
-              class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition">
-              + Nearest Time
-            </button>
-            <button type="button" onclick="appendSiPreset('TIMING REVISION ONLY')"
-              class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition">
-              + Timing Rev
-            </button>
-            <button type="button" onclick="appendSiPreset('AIRCRAFT TYPE CHANGE ONLY')"
-              class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition">
-              + A/C Change
-            </button>
-            <button type="button" onclick="appendSiPreset('FERRY POSITIONING FLIGHT')"
-              class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-50 hover:text-sky-700 text-slate-700 border border-slate-200 transition">
-              + Ferry
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
-          <div class="sm:col-span-8">
-            <label for="siNotes" class="block text-xs font-semibold text-slate-700 mb-1">Supplementary Info (prefisso <code class="text-sky-700">SI</code> automatico)</label>
-            <textarea id="siNotes" rows="2" placeholder="Es. IF NOT AVBL PLS OFFER NEAREST TIME"
-              oninput="updateAll()"
-              class="w-full font-mono uppercase text-xs px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none"></textarea>
-          </div>
-          <div class="sm:col-span-4">
-            <label for="giNotes" class="block text-xs font-semibold text-slate-700 mb-1">General Info / Firma (<code class="text-sky-700">GI</code>)</label>
-            <input type="text" id="giNotes" value="BRGDS" placeholder="BRGDS OPS"
-              oninput="savePrefs(); updateAll()"
-              class="w-full font-mono uppercase text-xs px-3 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none" />
-          </div>
-        </div>
-      </section>
-
-    </div>
-
-    <!-- RIGHT COLUMN: LIVE TERMINAL PREVIEW & VALIDATION (5 cols on lg) -->
-    <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
-
-      <!-- TERMINAL OUTPUT CARD -->
-      <section class="bg-slate-900 text-slate-100 rounded-2xl shadow-lg border border-slate-800 overflow-hidden">
-        <div class="px-4 py-3 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-            <span class="ml-1.5 text-xs font-mono font-semibold text-slate-300">PLAIN-TEXT SCR OUTPUT</span>
-          </div>
-          <span id="statusPill" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-            VALID SSIM
-          </span>
-        </div>
-
-        <!-- Output Pre Box -->
-        <div class="p-4">
-          <pre id="scrPreview" class="font-mono text-sm sm:text-[13px] leading-relaxed text-emerald-300 bg-slate-950 p-4 rounded-xl border border-slate-800 overflow-x-auto whitespace-pre select-all min-h-[210px]"></pre>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="px-4 pb-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <button type="button" onclick="copyScrToClipboard()"
-            class="sm:col-span-3 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-slate-950 font-bold text-sm shadow-md transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-            </svg>
-            <span id="copyBtnText">Copia Messaggio SCR</span>
-          </button>
-
-          <button type="button" onclick="downloadScrTxt()"
-            class="sm:col-span-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            .TXT
-          </button>
-
-          <button type="button" onclick="openMailClient()"
-            class="sm:col-span-2 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-            Apri nel Client Email
-          </button>
-        </div>
-      </section>
-
-      <!-- VALIDATION & RULES PANEL -->
-      <section id="validationBox" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Controllo Sintassi & Avvisi</h3>
-        <div id="validationList" class="space-y-2 text-xs"></div>
-      </section>
-
-      <!-- QUICK LEGEND CARD -->
-      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-        <details class="group">
-          <summary class="flex items-center justify-between cursor-pointer text-xs font-bold uppercase tracking-wider text-slate-500 list-none">
-            <span>Promemoria Regole IATA SSIM</span>
-            <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
-          </summary>
-          <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-1.5 leading-relaxed">
-            <p><strong class="text-slate-800">Orari UTC:</strong> Tutti gli orari devono essere inseriti in UTC (es. in Italia: Ora Locale - 2h in Summer, Ora Locale - 1h in Winter).</p>
-            <p><strong class="text-slate-800">Regola Spazi:</strong> Turnaround <code class="bg-slate-100 px-1 rounded">NAZ123 AZ124</code>, Solo Arrivo <code class="bg-slate-100 px-1 rounded">NAZ123</code>, Solo Partenza <code class="bg-slate-100 px-1 rounded">N AZ124</code> (spazio obbligatorio).</p>
-            <p><strong class="text-slate-800">Overnight (+1):</strong> Se il volo riparte il giorno successivo all'arrivo, spunta <em>Overnight (+1)</em> per aggiungere il suffisso <code class="bg-slate-100 px-1 rounded">1</code> dopo l'ora di partenza.</p>
-            <p><strong class="text-slate-800">Email Plain Text:</strong> Invia sempre l'email al coordinatore in formato <em>Solo Testo</em> senza firme HTML o loghi allegati.</p>
-          </div>
-        </details>
-      </section>
-
-    </div>
-  </main>
-
-  <script>
-    // =========================================================================
-    // CONSTANTS & STATE
-    // =========================================================================
-    const IATA_MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-    const WEEKDAY_LABELS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
-    const SERVICE_TYPES = [
-      { code: "J", label: "J - Linea Passeggeri (Scheduled)" },
-      { code: "C", label: "C - Charter Passeggeri" },
-      { code: "P", label: "P - Ferry / Posizionamento / Vuoto" },
-      { code: "F", label: "F - Cargo / Merci" },
-      { code: "D", label: "D - Aviazione Generale / Privato" },
-      { code: "K", label: "K - Addestramento (Training)" }
-    ];
-
-    // Calcola data odierna UTC in YYYY-MM-DD
-    const todayIso = new Date().toISOString().slice(0, 10);
-
-    function createDefaultLeg(overrides = {}) {
-      const d = new Date(`${todayIso}T00:00:00Z`);
-      const monIdx = (d.getUTCDay() + 6) % 7; // 0=Mon .. 6=Sun
-      const defaultDays = [false, false, false, false, false, false, false];
-      defaultDays[monIdx] = true;
-
-      return {
-        arrFlight: "AZ123",
-        depFlight: "AZ124",
-        startDate: todayIso,
-        endDate: todayIso,
-        days: defaultDays,
-        seats: "180",
-        aircraft: "320",
-        origin: "MXP",
-        arrTime: "0800",
-        depTime: "0850",
-        overnight: false,
-        destination: "MXP",
-        arrService: "J",
-        depService: "J",
-        ...overrides
-      };
-    }
-
-    const state = {
-      operation: "NEW", // "NEW" | "SCR" | "CANCEL"
-      movementType: "TURNAROUND", // "TURNAROUND" | "ARR_ONLY" | "DEP_ONLY"
-      autoSeason: true,
-      syncNewFromOld: true, // In modalità SCR, copia automaticamente Old -> New finché l'utente non modifica New
-      oldLeg: createDefaultLeg(),
-      newLeg: createDefaultLeg({ arrTime: "0900", depTime: "0950" })
-    };
-
-    // =========================================================================
-    // INITIALIZATION & PERSISTENCE
-    // =========================================================================
-    window.addEventListener("DOMContentLoaded", () => {
-      loadPrefs();
-      startUtcClock();
-      renderFlightForms();
-      updateAll();
-    });
-
-    function loadPrefs() {
-      try {
-        const savedEmail = localStorage.getItem("scr_sender_email");
-        const savedGi = localStorage.getItem("scr_gi_notes");
-        const savedApt = localStorage.getItem("scr_airport");
-        if (savedEmail) document.getElementById("senderEmail").value = savedEmail;
-        if (savedGi) document.getElementById("giNotes").value = savedGi;
-        if (savedApt) document.getElementById("airportCode").value = savedApt;
-      } catch (e) {
-        // Ignora errori storage in ambienti sandbox
-      }
-    }
-
-    function savePrefs() {
-      try {
-        localStorage.setItem("scr_sender_email", document.getElementById("senderEmail").value.trim());
-        localStorage.setItem("scr_gi_notes", document.getElementById("giNotes").value.trim());
-        localStorage.setItem("scr_airport", document.getElementById("airportCode").value.trim().toUpperCase());
-      } catch (e) {}
-    }
-
-    function startUtcClock() {
-      const tick = () => {
-        const now = new Date();
-        const hh = String(now.getUTCHours()).padStart(2, "0");
-        const mm = String(now.getUTCMinutes()).padStart(2, "0");
-        const ss = String(now.getUTCSeconds()).padStart(2, "0");
-        document.getElementById("liveUtcClock").textContent = `${hh}:${mm}:${ss}Z`;
-      };
-      tick();
-      setInterval(tick, 1000);
-    }
-
-    // =========================================================================
-    // IATA DATE & SEASON UTILITIES
-    // =========================================================================
-    function sanitizeAscii(str) {
-      return (str || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^\x20-\x7E]/g, "")
-        .toUpperCase();
-    }
-
-    function formatDDMMM(isoDate) {
-      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return "01JAN";
-      const d = new Date(`${isoDate}T00:00:00Z`);
-      const day = String(d.getUTCDate()).padStart(2, "0");
-      const mon = IATA_MONTHS[d.getUTCMonth()];
-      return `${day}${mon}`;
-    }
-
-    function getIataSeason(isoDate) {
-      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return "W26";
-      const d = new Date(`${isoDate}T00:00:00Z`);
-      const year = d.getUTCFullYear();
-
-      // Ultima domenica di marzo
-      const mar31 = new Date(Date.UTC(year, 2, 31));
-      const lastSunMar = new Date(Date.UTC(year, 2, 31 - mar31.getUTCDay()));
-
-      // Ultima domenica di ottobre
-      const oct31 = new Date(Date.UTC(year, 9, 31));
-      const lastSunOct = new Date(Date.UTC(year, 9, 31 - oct31.getUTCDay()));
-
-      if (d >= lastSunMar && d < lastSunOct) {
-        return `S${String(year).slice(-2)}`;
-      } else if (d >= lastSunOct) {
-        return `W${String(year).slice(-2)}`;
-      } else {
-        return `W${String(year - 1).slice(-2)}`;
-      }
-    }
-
-    function getWeekdayMask(daysArr) {
-      return daysArr.map((active, i) => (active ? String(i + 1) : "0")).join("");
-    }
-
-    function toggleAutoSeason() {
-      state.autoSeason = document.getElementById("autoSeasonChk").checked;
-      const input = document.getElementById("seasonInput");
-      input.readOnly = state.autoSeason;
-      input.classList.toggle("bg-slate-50", state.autoSeason);
-      input.classList.toggle("text-slate-700", state.autoSeason);
-      input.classList.toggle("bg-white", !state.autoSeason);
-      updateAll();
-    }
-
-    // =========================================================================
-    // MODE & MOVEMENT SWITCHERS
-    // =========================================================================
-    function setOperationMode(mode) {
-      state.operation = mode;
-
-      // Aggiorna stile card selezione
-      const cards = {
-        NEW: { el: document.getElementById("btnModeNEW"), border: "border-emerald-500", bg: "bg-emerald-50/60", badge: "Action Code: N", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-        SCR: { el: document.getElementById("btnModeSCR"), border: "border-amber-500", bg: "bg-amber-50/60", badge: "Action Codes: C + R", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" },
-        CANCEL: { el: document.getElementById("btnModeCANCEL"), border: "border-rose-500", bg: "bg-rose-50/60", badge: "Action Code: D", badgeClass: "bg-rose-50 text-rose-700 border-rose-200" }
-      };
-
-      Object.keys(cards).forEach((k) => {
-        const c = cards[k];
-        if (k === mode) {
-          c.el.className = `mode-card text-left p-3.5 rounded-xl border-2 ${c.border} ${c.bg} transition flex flex-col justify-between shadow-sm`;
-          const pill = document.getElementById("actionBadge");
-          pill.textContent = c.badge;
-          pill.className = `text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full border ${c.badgeClass}`;
-        } else {
-          c.el.className = "mode-card text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 transition flex flex-col justify-between";
-        }
-      });
-
-      if (mode === "SCR" && state.syncNewFromOld) {
-        state.newLeg = JSON.parse(JSON.stringify(state.oldLeg));
-      }
-
-      renderFlightForms();
-      updateAll();
-    }
-
-    function setMovementType(type) {
-      state.movementType = type;
-      ["TURNAROUND", "ARR_ONLY", "DEP_ONLY"].forEach((t) => {
-        const btn = document.getElementById(`mov${t}`);
-        if (t === type) {
-          btn.className = "mov-btn py-2 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition";
-        } else {
-          btn.className = "mov-btn py-2 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition";
-        }
-      });
-      renderFlightForms();
-      updateAll();
-    }
-
-    // =========================================================================
-    // DYNAMIC FLIGHT FORM RENDERER
-    // =========================================================================
-    function renderFlightForms() {
-      const container = document.getElementById("flightFormsWrapper");
-      if (state.operation === "SCR") {
-        container.innerHTML = `
-          ${buildSingleLegCard("oldLeg", "3A. OLD FLIGHT DATA — Slot Attuale (Riga C)", "amber-old")}
-          ${buildSingleLegCard("newLeg", "3B. NEW FLIGHT DATA — Nuovi Orari / Modifiche (Riga R)", "sky-new")}
-        `;
-      } else if (state.operation === "NEW") {
-        container.innerHTML = buildSingleLegCard("oldLeg", "3. Dati Nuovo Slot Richiesto (Riga N)", "emerald");
-      } else {
-        container.innerHTML = buildSingleLegCard("oldLeg", "3. Dati Slot da Cancellare (Riga D)", "rose");
-      }
-    }
-
-    function buildSingleLegCard(legKey, title, theme) {
-      const leg = state[legKey];
-      const otherLeg = legKey === "newLeg" ? state.oldLeg : null;
-      const showArr = state.movementType === "TURNAROUND" || state.movementType === "ARR_ONLY";
-      const showDep = state.movementType === "TURNAROUND" || state.movementType === "DEP_ONLY";
-
-      const isDiff = (field) => {
-        if (!otherLeg) return "";
-        if (field === "days") {
-          return getWeekdayMask(leg.days) !== getWeekdayMask(otherLeg.days) ? "field-modified" : "";
-        }
-        return String(leg[field]) !== String(otherLeg[field]) ? "field-modified" : "";
-      };
-
-      const headerColors = {
-        emerald: "text-emerald-700 bg-emerald-50 border-emerald-200",
-        rose: "text-rose-700 bg-rose-50 border-rose-200",
-        "amber-old": "text-amber-800 bg-amber-50 border-amber-200",
-        "sky-new": "text-sky-800 bg-sky-50 border-sky-200"
-      };
-
-      const copyResetToolbar = legKey === "newLeg"
-        ? `<div class="flex items-center gap-2">
-            <span class="text-[11px] text-slate-500 hidden sm:inline">I campi modificati sono evidenziati in giallo</span>
-            <button type="button" onclick="copyOldToNew()" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition">
-              ↻ Copia Dati Vecchi → Nuovi
-            </button>
-          </div>`
-        : "";
-
-      const serviceOptions = (selected) =>
-        SERVICE_TYPES.map((s) => `<option value="${s.code}" ${s.code === selected ? "selected" : ""}>${s.label}</option>`).join("");
-
-      return `
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div class="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 ${headerColors[theme]}">
-            <h2 class="text-xs font-bold uppercase tracking-wider">${title}</h2>
-            ${copyResetToolbar}
-          </div>
-
-          <div class="p-5 space-y-4">
-            <!-- ROW 1: FLIGHT NUMBERS & AIRCRAFT -->
-            <div class="grid grid-cols-2 sm:grid-cols-12 gap-3">
-              ${showArr ? `
-              <div class="col-span-1 sm:col-span-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Volo Arrivo *</label>
-                <input type="text" maxlength="7" value="${leg.arrFlight}" placeholder="AZ123"
-                  oninput="updateLegField('${legKey}', 'arrFlight', sanitizeAscii(this.value).replace(/\\s+/g,''))"
-                  class="w-full font-mono uppercase text-sm font-bold px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none ${isDiff('arrFlight')}" />
-              </div>` : ""}
-
-              ${showDep ? `
-              <div class="col-span-1 sm:col-span-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Volo Partenza *</label>
-                <input type="text" maxlength="7" value="${leg.depFlight}" placeholder="AZ124"
-                  oninput="updateLegField('${legKey}', 'depFlight', sanitizeAscii(this.value).replace(/\\s+/g,''))"
-                  class="w-full font-mono uppercase text-sm font-bold px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none ${isDiff('depFlight')}" />
-              </div>` : ""}
-
-              <div class="col-span-1 sm:col-span-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Posti (3 cifre)</label>
-                <input type="number" min="0" max="999" value="${parseInt(leg.seats, 10) || 0}" placeholder="180"
-                  oninput="updateLegField('${legKey}', 'seats', this.value)"
-                  class="w-full font-mono text-sm px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none tabular-nums ${isDiff('seats')}" />
-              </div>
-
-              <div class="col-span-1 sm:col-span-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Aeromobile IATA *</label>
-                <input type="text" maxlength="3" value="${leg.aircraft}" placeholder="320"
-                  oninput="updateLegField('${legKey}', 'aircraft', sanitizeAscii(this.value).slice(0,3))"
-                  class="w-full font-mono uppercase text-sm font-bold px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none ${isDiff('aircraft')}" />
-              </div>
-            </div>
-
-            <!-- ROW 2: DATES & OPERATING DAYS -->
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-              <div class="sm:col-span-4">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Data Inizio (UTC)</label>
-                <input type="date" value="${leg.startDate}"
-                  onchange="updateLegField('${legKey}', 'startDate', this.value)"
-                  class="w-full font-mono text-xs px-3 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 outline-none ${isDiff('startDate')}" />
-              </div>
-
-              <div class="sm:col-span-4">
-                <div class="flex items-center justify-between mb-1">
-                  <label class="block text-xs font-semibold text-slate-700">Data Fine (UTC)</label>
-                  <button type="button" onclick="applySingleDay('${legKey}')"
-                    class="text-[11px] font-semibold text-sky-600 hover:text-sky-800 underline">
-                    Giorno Singolo
-                  </button>
-                </div>
-                <input type="date" value="${leg.endDate}"
-                  onchange="updateLegField('${legKey}', 'endDate', this.value)"
-                  class="w-full font-mono text-xs px-3 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 outline-none ${isDiff('endDate')}" />
-              </div>
-
-              <div class="sm:col-span-4">
-                <div class="flex items-center justify-between mb-1">
-                  <span class="text-xs font-semibold text-slate-700">Giorni Operativi</span>
-                  <span class="font-mono text-xs font-bold text-slate-600">${getWeekdayMask(leg.days)}</span>
-                </div>
-                <div class="grid grid-cols-7 gap-1 p-1 rounded-xl border border-slate-300 bg-slate-50 ${isDiff('days')}">
-                  ${WEEKDAY_LABELS.map((lbl, idx) => `
-                    <button type="button" onclick="toggleLegDay('${legKey}', ${idx})"
-                      class="py-1.5 rounded-lg text-[11px] font-bold transition ${leg.days[idx] ? 'bg-sky-600 text-white shadow-xs' : 'bg-white text-slate-400 hover:text-slate-700'}">
-                      ${idx + 1}
-                    </button>
-                  `).join("")}
-                </div>
-              </div>
-            </div>
-
-            <!-- ROW 3: ROUTE & UTC TIMES -->
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1 border-t border-slate-100">
-              ${showArr ? `
-              <div class="sm:col-span-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Origine (IATA) *</label>
-                <input type="text" maxlength="3" value="${leg.origin}" placeholder="MXP"
-                  oninput="updateLegField('${legKey}', 'origin', sanitizeAscii(this.value).slice(0,3))"
-                  class="w-full font-mono uppercase text-sm font-bold px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none ${isDiff('origin')}" />
-              </div>
-              <div class="sm:col-span-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Arrivo UTC (HHMM) *</label>
-                <input type="text" maxlength="4" value="${leg.arrTime}" placeholder="0800"
-                  oninput="updateLegField('${legKey}', 'arrTime', this.value.replace(/[^0-9]/g,'').slice(0,4))"
-                  class="w-full font-mono text-sm font-bold px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none tabular-nums ${isDiff('arrTime')}" />
-              </div>` : ""}
-
-              ${showDep ? `
-              <div class="sm:col-span-3">
-                <div class="flex items-center justify-between mb-1">
-                  <label class="block text-xs font-semibold text-slate-700">Partenza UTC *</label>
-                  <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer" title="Partenza il giorno successivo all'arrivo (+1)">
-                    <input type="checkbox" ${leg.overnight ? "checked" : ""}
-                      onchange="updateLegField('${legKey}', 'overnight', this.checked)"
-                      class="rounded text-sky-600 focus:ring-0" />
-                    +1g
-                  </label>
-                </div>
-                <input type="text" maxlength="4" value="${leg.depTime}" placeholder="0850"
-                  oninput="updateLegField('${legKey}', 'depTime', this.value.replace(/[^0-9]/g,'').slice(0,4))"
-                  class="w-full font-mono text-sm font-bold px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none tabular-nums ${isDiff('depTime') || isDiff('overnight')}" />
-              </div>
-              <div class="sm:col-span-3">
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Destinazione (IATA) *</label>
-                <input type="text" maxlength="3" value="${leg.destination}" placeholder="MXP"
-                  oninput="updateLegField('${legKey}', 'destination', sanitizeAscii(this.value).slice(0,3))"
-                  class="w-full font-mono uppercase text-sm font-bold px-3 py-2 rounded-xl border border-slate-300 focus:border-sky-500 outline-none ${isDiff('destination')}" />
-              </div>` : ""}
-            </div>
-
-            <!-- ROW 4: SERVICE TYPES -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              ${showArr ? `
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Service Type Arrivo</label>
-                <select onchange="updateLegField('${legKey}', 'arrService', this.value)"
-                  class="w-full text-xs font-medium px-3 py-2 rounded-xl border border-slate-300 bg-white focus:border-sky-500 outline-none ${isDiff('arrService')}">
-                  ${serviceOptions(leg.arrService)}
-                </select>
-              </div>` : ""}
-
-              ${showDep ? `
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Service Type Partenza</label>
-                <select onchange="updateLegField('${legKey}', 'depService', this.value)"
-                  class="w-full text-xs font-medium px-3 py-2 rounded-xl border border-slate-300 bg-white focus:border-sky-500 outline-none ${isDiff('depService')}">
-                  ${serviceOptions(leg.depService)}
-                </select>
-              </div>` : ""}
-            </div>
-          </div>
-        </section>
-      `;
-    }
-
-    // =========================================================================
-    // STATE MUTATION HANDLERS
-    // =========================================================================
-    function updateLegField(legKey, field, value) {
-      state[legKey][field] = value;
-
-      // Se l'utente modifica manualmente newLeg in modalità SCR, disattiva l'auto-mirroring e ri-renderizza per evidenziare i campi diversi
-      if (state.operation === "SCR") {
-        if (legKey === "newLeg") {
-          state.syncNewFromOld = false;
-          renderFlightForms();
-        } else if (legKey === "oldLeg" && state.syncNewFromOld) {
-          state.newLeg = JSON.parse(JSON.stringify(state.oldLeg));
-          renderFlightForms();
-        } else if (legKey === "oldLeg") {
-          renderFlightForms();
-        }
-      }
-
-      updateAll();
-    }
-
-    function toggleLegDay(legKey, dayIdx) {
-      state[legKey].days[dayIdx] = !state[legKey].days[dayIdx];
-      if (state.operation === "SCR") {
-        if (legKey === "newLeg") state.syncNewFromOld = false;
-        if (legKey === "oldLeg" && state.syncNewFromOld) {
-          state.newLeg = JSON.parse(JSON.stringify(state.oldLeg));
-        }
-      }
-      renderFlightForms();
-      updateAll();
-    }
-
-    function applySingleDay(legKey) {
-      const start = state[legKey].startDate;
-      if (!start) return;
-      state[legKey].endDate = start;
-      const d = new Date(`${start}T00:00:00Z`);
-      const monIdx = (d.getUTCDay() + 6) % 7;
-      state[legKey].days = [false, false, false, false, false, false, false];
-      state[legKey].days[monIdx] = true;
-
-      if (state.operation === "SCR") {
-        if (legKey === "newLeg") state.syncNewFromOld = false;
-        if (legKey === "oldLeg" && state.syncNewFromOld) {
-          state.newLeg = JSON.parse(JSON.stringify(state.oldLeg));
-        }
-      }
-      renderFlightForms();
-      updateAll();
-      showToast("Data fine e giorno settimanale sincronizzati sul giorno singolo", "info");
-    }
-
-    function copyOldToNew() {
-      state.newLeg = JSON.parse(JSON.stringify(state.oldLeg));
-      state.syncNewFromOld = true;
-      renderFlightForms();
-      updateAll();
-      showToast("Dati vecchi copiati nel blocco nuovi orari", "info");
-    }
-
-    function appendSiPreset(text) {
-      const el = document.getElementById("siNotes");
-      const current = el.value.trim();
-      if (current.includes(text)) return;
-      el.value = current ? `${current}\n${text}` : text;
-      updateAll();
-    }
-
-    // =========================================================================
-    // COORDINATOR LINE PARSER (IMPORT EXISTING SLOT LINE)
-    // =========================================================================
-    function parseCoordinatorLine() {
-      const raw = sanitizeAscii(document.getElementById("pasteLineInput").value).trim();
-      if (!raw) {
-        showToast("Incolla prima una riga SCR/K/O da importare", "error");
-        return;
-      }
-
-      // Esempi supportati:
-      // KAZ123 AZ124 15DEC20DEC 1234500 180320 MXP0800 0850MXP JJ
-      // KAZ123 15DEC20DEC 1234500 180320 MXP0800 J
-      // K AZ124 15DEC20DEC 1234500 180320 0850MXP J
-      const tokens = raw.split(/\s+/);
-      try {
-        let idx = 0;
-        let arrFlight = "";
-        let depFlight = "";
-        let movType = "TURNAROUND";
-
-        // Controllo primo token: Action code attaccato al volo o separato da spazio (solo partenza)
-        if (/^[A-Z]$/.test(tokens[0])) {
-          // Solo partenza (es. "K AZ124 ...")
-          movType = "DEP_ONLY";
-          depFlight = tokens[1] || "";
-          idx = 2;
-        } else {
-          // Action code + volo arrivo (es. "KAZ123" o "NAZ123")
-          arrFlight = tokens[0].slice(1);
-          // Verifica se il token successivo è un volo di partenza o il periodo DDMMMDDMMM
-          if (tokens[1] && !/^\d{2}[A-Z]{3}\d{2}[A-Z]{3}$/.test(tokens[1])) {
-            movType = "TURNAROUND";
-            depFlight = tokens[1];
-            idx = 2;
-          } else {
-            movType = "ARR_ONLY";
-            idx = 1;
-          }
-        }
-
-        const periodToken = tokens[idx++] || "";
-        const daysToken = tokens[idx++] || "";
-        const acToken = tokens[idx++] || "";
-
-        const parseDDMMM = (str) => {
-          const dd = str.slice(0, 2);
-          const mmm = str.slice(2, 5);
-          const mIdx = IATA_MONTHS.indexOf(mmm);
-          if (mIdx === -1) return todayIso;
-          const refYear = new Date().getUTCFullYear();
-          return `${refYear}-${String(mIdx + 1).padStart(2, "0")}-${dd}`;
-        };
-
-        const startDate = periodToken.length === 10 ? parseDDMMM(periodToken.slice(0, 5)) : todayIso;
-        const endDate = periodToken.length === 10 ? parseDDMMM(periodToken.slice(5, 10)) : startDate;
-
-        const days = [false, false, false, false, false, false, false];
-        if (daysToken.length === 7) {
-          for (let i = 0; i < 7; i++) {
-            days[i] = daysToken[i] !== "0";
-          }
-        }
-
-        const seats = acToken.length >= 6 ? String(parseInt(acToken.slice(0, 3), 10)) : "180";
-        const aircraft = acToken.length >= 6 ? acToken.slice(3, 6) : "320";
-
-        let origin = "MXP", arrTime = "0800", depTime = "0850", overnight = false, destination = "MXP";
-        let arrService = "J", depService = "J";
-
-        if (movType === "TURNAROUND") {
-          const arrBlock = tokens[idx++] || "MXP0800";
-          const depBlock = tokens[idx++] || "0850MXP";
-          const svcBlock = tokens[idx++] || "JJ";
-
-          origin = arrBlock.slice(0, 3);
-          arrTime = arrBlock.slice(3, 7);
-
-          depTime = depBlock.slice(0, 4);
-          if (depBlock.length === 8 && depBlock[4] === "1") {
-            overnight = true;
-            destination = depBlock.slice(5, 8);
-          } else {
-            destination = depBlock.slice(4, 7);
-          }
-
-          arrService = svcBlock[0] || "J";
-          depService = svcBlock[1] || "J";
-        } else if (movType === "ARR_ONLY") {
-          const arrBlock = tokens[idx++] || "MXP0800";
-          const svcBlock = tokens[idx++] || "J";
-          origin = arrBlock.slice(0, 3);
-          arrTime = arrBlock.slice(3, 7);
-          arrService = svcBlock[0] || "J";
-        } else if (movType === "DEP_ONLY") {
-          const depBlock = tokens[idx++] || "0850MXP";
-          const svcBlock = tokens[idx++] || "J";
-          depTime = depBlock.slice(0, 4);
-          if (depBlock.length === 8 && depBlock[4] === "1") {
-            overnight = true;
-            destination = depBlock.slice(5, 8);
-          } else {
-            destination = depBlock.slice(4, 7);
-          }
-          depService = svcBlock[0] || "J";
-        }
-
-        const parsedLeg = {
-          arrFlight: arrFlight || state.oldLeg.arrFlight,
-          depFlight: depFlight || state.oldLeg.depFlight,
-          startDate,
-          endDate,
-          days,
-          seats,
-          aircraft,
-          origin,
-          arrTime,
-          depTime,
-          overnight,
-          destination,
-          arrService,
-          depService
-        };
-
-        state.oldLeg = parsedLeg;
-        state.newLeg = JSON.parse(JSON.stringify(parsedLeg));
-        state.syncNewFromOld = true;
-        setMovementType(movType);
-        showToast("Riga importata con successo nei campi!", "success");
-      } catch (err) {
-        showToast("Formato riga non riconosciuto. Verifica la sintassi SSIM.", "error");
-      }
-    }
-
-    // =========================================================================
-    // SCR MESSAGE BUILDER & VALIDATION ENGINE
-    // =========================================================================
-    function formatScheduleLine(actionCode, leg) {
-      const mov = state.movementType;
-      const arrFlt = sanitizeAscii(leg.arrFlight).replace(/\s+/g, "");
-      const depFlt = sanitizeAscii(leg.depFlight).replace(/\s+/g, "");
-
-      let flightPart = "";
-      if (mov === "TURNAROUND") {
-        flightPart = `${actionCode}${arrFlt} ${depFlt}`;
-      } else if (mov === "ARR_ONLY") {
-        flightPart = `${actionCode}${arrFlt}`;
-      } else {
-        // Solo partenza: spazio obbligatorio tra Action Code e volo!
-        flightPart = `${actionCode} ${depFlt}`;
-      }
-
-      const period = `${formatDDMMM(leg.startDate)}${formatDDMMM(leg.endDate)}`;
-      const freq = getWeekdayMask(leg.days);
-      const seatsPadded = String(Math.max(0, Math.min(999, parseInt(leg.seats, 10) || 0))).padStart(3, "0");
-      const ac = sanitizeAscii(leg.aircraft).padEnd(3, "X").slice(0, 3);
-      const acBlock = `${seatsPadded}${ac}`;
-
-      const orig = sanitizeAscii(leg.origin).padEnd(3, "X").slice(0, 3);
-      const dest = sanitizeAscii(leg.destination).padEnd(3, "X").slice(0, 3);
-      const aTime = (leg.arrTime || "0000").padStart(4, "0").slice(0, 4);
-      const dTime = (leg.depTime || "0000").padStart(4, "0").slice(0, 4);
-
-      const arrBlock = `${orig}${aTime}`;
-      const depBlock = `${dTime}${leg.overnight ? "1" : ""}${dest}`;
-
-      if (mov === "TURNAROUND") {
-        return `${flightPart} ${period} ${freq} ${acBlock} ${arrBlock} ${depBlock} ${leg.arrService}${leg.depService}`;
-      } else if (mov === "ARR_ONLY") {
-        return `${flightPart} ${period} ${freq} ${acBlock} ${arrBlock} ${leg.arrService}`;
-      } else {
-        return `${flightPart} ${period} ${freq} ${acBlock} ${depBlock} ${leg.depService}`;
-      }
-    }
-
-    function validateInputs(scrLines) {
-      const issues = [];
-      const apt = sanitizeAscii(document.getElementById("airportCode").value);
-      if (apt.length !== 3) {
-        issues.push({ type: "error", msg: "Il codice aeroporto IATA deve essere di 3 lettere (es. FCO, LIN, MXP)." });
-      }
-
-      const legsToCheck = state.operation === "SCR"
-        ? [{ label: "Slot Vecchio (C)", data: state.oldLeg }, { label: "Slot Nuovo (R)", data: state.newLeg }]
-        : [{ label: "Volo", data: state.oldLeg }];
-
-      legsToCheck.forEach(({ label, data }) => {
-        if (data.endDate < data.startDate) {
-          issues.push({ type: "error", msg: `${label}: La Data Fine è precedente alla Data Inizio.` });
-        }
-        if (getWeekdayMask(data.days) === "0000000") {
-          issues.push({ type: "error", msg: `${label}: Seleziona almeno un giorno operativo (1-7).` });
-        }
-        if (data.startDate === data.endDate) {
-          const d = new Date(`${data.startDate}T00:00:00Z`);
-          const expectedIdx = (d.getUTCDay() + 6) % 7;
-          const activeCount = data.days.filter(Boolean).length;
-          if (activeCount !== 1 || !data.days[expectedIdx]) {
-            issues.push({
-              type: "warn",
-              msg: `${label}: Su un giorno singolo (${formatDDMMM(data.startDate)}) la maschera dovrebbe avere attivo solo il giorno ${expectedIdx + 1} (${WEEKDAY_LABELS[expectedIdx]}).`
-            });
-          }
-        }
-
-        const isValidHHMM = (t) => /^\d{4}$/.test(t) && parseInt(t.slice(0, 2), 10) <= 23 && parseInt(t.slice(2, 4), 10) <= 59;
-        if ((state.movementType !== "DEP_ONLY") && !isValidHHMM(data.arrTime)) {
-          issues.push({ type: "error", msg: `${label}: Orario Arrivo UTC non valido (usa formato HHMM 0000-2359).` });
-        }
-        if ((state.movementType !== "ARR_ONLY") && !isValidHHMM(data.depTime)) {
-          issues.push({ type: "error", msg: `${label}: Orario Partenza UTC non valido (usa formato HHMM 0000-2359).` });
-        }
-      });
-
-      if (state.operation === "SCR") {
-        const lineC = formatScheduleLine("C", state.oldLeg).slice(1);
-        const lineR = formatScheduleLine("R", state.newLeg).slice(1);
-        if (lineC === lineR) {
-          issues.push({
-            type: "warn",
-            msg: "In modalità SCR la riga C (vecchia) e la riga R (nuova) sono identiche: modifica almeno un dato nel blocco 3B."
-          });
-        }
-      }
-
-      return issues;
-    }
-
-    function updateAll() {
-      // Aggiorna stagione automatica se attiva
-      const refLeg = state.operation === "SCR" ? state.newLeg : state.oldLeg;
-      if (state.autoSeason) {
-        document.getElementById("seasonInput").value = getIataSeason(refLeg.startDate);
-      }
-
-      const apt = sanitizeAscii(document.getElementById("airportCode").value) || "XXX";
-      const email = document.getElementById("senderEmail").value.trim().toLowerCase();
-      const season = sanitizeAscii(document.getElementById("seasonInput").value) || "W26";
-      const msgDate = formatDDMMM(new Date().toISOString().slice(0, 10));
-
-      const lines = ["SCR"];
-      if (email) lines.push(`/${email}`);
-      lines.push(season);
-      lines.push(msgDate);
-      lines.push(apt);
-
-      if (state.operation === "NEW") {
-        lines.push(formatScheduleLine("N", state.oldLeg));
-      } else if (state.operation === "CANCEL") {
-        lines.push(formatScheduleLine("D", state.oldLeg));
-      } else if (state.operation === "SCR") {
-        lines.push(formatScheduleLine("C", state.oldLeg));
-        lines.push(formatScheduleLine("R", state.newLeg));
-      }
-
-      // Note SI
-      const siRaw = document.getElementById("siNotes").value;
-      if (siRaw && siRaw.trim()) {
-        siRaw.split(/\r?\n/).forEach((row) => {
-          const clean = sanitizeAscii(row).trim();
-          if (clean) {
-            lines.push(clean.startsWith("SI ") ? clean : `SI ${clean}`);
-          }
-        });
-      }
-
-      // Nota GI finale obbligatoria
-      const giRaw = sanitizeAscii(document.getElementById("giNotes").value).trim() || "BRGDS";
-      lines.push(giRaw.startsWith("GI ") ? giRaw : `GI ${giRaw}`);
-
-      document.getElementById("scrPreview").textContent = lines.join("\n");
-
-      // Validazione live
-      const issues = validateInputs(lines);
-      const valList = document.getElementById("validationList");
-      const statusPill = document.getElementById("statusPill");
-
-      const hasError = issues.some((i) => i.type === "error");
-      const hasWarn = issues.some((i) => i.type === "warn");
-
-      if (hasError) {
-        statusPill.textContent = "ERRORE SINTASSI";
-        statusPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40";
-      } else if (hasWarn) {
-        statusPill.textContent = "ATTENZIONE";
-        statusPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
-      } else {
-        statusPill.textContent = "PRONTO ALL'INVIO";
-        statusPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
-      }
-
-      if (issues.length === 0) {
-        valList.innerHTML = `
-          <div class="flex items-center gap-2 text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
-            <span class="font-bold">✓</span>
-            <span>Struttura SSIM Capitolo 6 verificata. Nessun errore rilevato.</span>
-          </div>`;
-      } else {
-        valList.innerHTML = issues
-          .map((item) => {
-            const cls = item.type === "error"
-              ? "text-rose-800 bg-rose-50 border-rose-200"
-              : "text-amber-800 bg-amber-50 border-amber-200";
-            const icon = item.type === "error" ? "✕" : "!";
-            return `
-              <div class="flex items-start gap-2 border px-3 py-2 rounded-xl ${cls}">
-                <span class="font-bold mt-0.5">${icon}</span>
-                <span>${item.msg}</span>
-              </div>`;
-          })
-          .join("");
-      }
-    }
-
-    // =========================================================================
-    // EXPORT, COPY, MAIL & RESET UTILITIES
-    // =========================================================================
-    function copyScrToClipboard() {
-      const text = document.getElementById("scrPreview").textContent;
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand("copy");
-        const btnText = document.getElementById("copyBtnText");
-        btnText.textContent = "✓ Copiato negli Appunti!";
-        showToast("Messaggio SCR copiato! Incollalo come testo semplice nell'email.", "success");
-        setTimeout(() => {
-          btnText.textContent = "Copia Messaggio SCR";
-        }, 2200);
-      } catch (e) {
-        showToast("Impossibile copiare automaticamente. Seleziona il testo nel box.", "error");
-      }
-      document.body.removeChild(textarea);
-    }
-
-    function downloadScrTxt() {
-      const text = document.getElementById("scrPreview").textContent;
-      const apt = sanitizeAscii(document.getElementById("airportCode").value) || "APT";
-      const flt = sanitizeAscii(state.oldLeg.arrFlight || state.oldLeg.depFlight) || "FLT";
-      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `SCR_${apt}_${flt}_${state.operation}.txt`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("File .TXT scaricato", "info");
-    }
-
-    function openMailClient() {
-      const body = document.getElementById("scrPreview").textContent;
-      const apt = sanitizeAscii(document.getElementById("airportCode").value) || "APT";
-      const flt = sanitizeAscii(state.oldLeg.arrFlight || state.oldLeg.depFlight) || "FLT";
-      const subject = `SCR ${apt} ${flt} (${state.operation})`;
-      window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    }
-
-    function resetAllFields() {
-      state.oldLeg = createDefaultLeg();
-      state.newLeg = createDefaultLeg({ arrTime: "0900", depTime: "0950" });
-      state.syncNewFromOld = true;
-      document.getElementById("siNotes").value = "";
-      document.getElementById("pasteLineInput").value = "";
-      renderFlightForms();
-      updateAll();
-      showToast("Campi ripristinati ai valori predefiniti", "info");
-    }
-
-    let toastTimer = null;
-    function showToast(message, type = "info") {
-      const banner = document.getElementById("toastBanner");
-      const text = document.getElementById("toastText");
-      const icon = document.getElementById("toastIcon");
-
-      text.textContent = message;
-      icon.textContent = type === "success" ? "✅" : type === "error" ? "⚠️" : "ℹ️";
-      banner.classList.remove("hidden");
-
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        banner.classList.add("hidden");
-      }, 3200);
-    }
-  </script>
-</body>
-</html>
+    </section>
+
+    <!-- STEP 2: INTESTAZIONE MESSAGGIO + PARSER RAPIDO -->
+    <section class="card">
+      <h2 class="card-title">2. Intestazione Messaggio (Header) e Importazione Rapida</h2>
+      <div class="grid-3">
+        <div class="form-group">
